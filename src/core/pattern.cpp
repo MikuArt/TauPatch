@@ -1,5 +1,7 @@
 #include "core/pattern.h"
 
+#include <cstring>
+
 namespace tp::pattern {
 namespace {
 int HexDigit(char c) {
@@ -39,22 +41,48 @@ std::optional<Pattern> Parse(std::string_view text) {
     return p;
 }
 
+namespace {
+// Calls onMatch(address) for each match until it returns false. Jumps between occurrences of
+// the first fixed byte with memchr: a plain byte-by-byte loop took ~1.3 s per signature on the
+// game's 9 MB .text in Debug builds.
+template <typename F>
+void ForEachMatch(const uint8_t* begin, size_t size, const Pattern& p, F onMatch) {
+    if (p.bytes.empty() || p.bytes.size() > size) return;
+    size_t anchor = 0;
+    while (anchor < p.mask.size() && !p.mask[anchor]) ++anchor;
+    size_t last = size - p.bytes.size();  // last valid start offset
+    if (anchor == p.mask.size()) {        // all wildcards: every offset matches
+        for (size_t i = 0; i <= last; ++i)
+            if (!onMatch(reinterpret_cast<uintptr_t>(begin + i))) return;
+        return;
+    }
+    const uint8_t* scan = begin + anchor;
+    const uint8_t* scanEnd = begin + last + anchor + 1;
+    while (scan < scanEnd) {
+        auto hit = static_cast<const uint8_t*>(memchr(scan, p.bytes[anchor], scanEnd - scan));
+        if (!hit) return;
+        const uint8_t* start = hit - anchor;
+        if (MatchesAt(start, p) && !onMatch(reinterpret_cast<uintptr_t>(start))) return;
+        scan = hit + 1;
+    }
+}
+}
+
 std::vector<uintptr_t> FindAll(const uint8_t* begin, size_t size, const Pattern& p) {
     std::vector<uintptr_t> out;
-    if (p.bytes.empty() || p.bytes.size() > size) return out;
-    for (size_t i = 0; i + p.bytes.size() <= size; ++i)
-        if (MatchesAt(begin + i, p)) out.push_back(reinterpret_cast<uintptr_t>(begin + i));
+    ForEachMatch(begin, size, p, [&](uintptr_t a) { out.push_back(a); return true; });
     return out;
 }
 
 std::optional<uintptr_t> FindUnique(const uint8_t* begin, size_t size, const Pattern& p) {
-    if (p.bytes.empty() || p.bytes.size() > size) return std::nullopt;
     std::optional<uintptr_t> found;
-    for (size_t i = 0; i + p.bytes.size() <= size; ++i) {
-        if (!MatchesAt(begin + i, p)) continue;
-        if (found) return std::nullopt;
-        found = reinterpret_cast<uintptr_t>(begin + i);
-    }
+    bool duplicate = false;
+    ForEachMatch(begin, size, p, [&](uintptr_t a) {
+        if (found) { duplicate = true; return false; }
+        found = a;
+        return true;
+    });
+    if (duplicate) return std::nullopt;
     return found;
 }
 }

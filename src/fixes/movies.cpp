@@ -25,7 +25,7 @@ safetyhook::InlineHook g_hook;
 
 uintptr_t __cdecl BuildMoviePath(char* out, const char* name, int localized) {
     bool skip = logic::ShouldSkipMovie(name, CurrentSettings());
-    log::Info("movie: %s%s", name ? name : "(null)", skip ? " -> skipped" : "");
+    if (name && *name) log::Info("movie: %s%s", name, skip ? " -> skipped" : "");
     return g_hook.call<uintptr_t>(out, skip ? "" : name, localized);
 }
 

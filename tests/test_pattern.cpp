@@ -55,3 +55,14 @@ TEST(Game, KnownBuildRecognised) {
     m.timeDateStamp = 0x12345678;
     CHECK(!tp::game::IsKnownBuild(m));
 }
+
+TEST(Pattern, LeadingWildcardMatchesAtEdges) {
+    const uint8_t data[] = {0x11, 0xAA, 0xBB, 0x00, 0x22, 0xAA, 0xBB};
+    auto p = *tp::pattern::Parse("?? AA BB");
+    auto all = tp::pattern::FindAll(data, sizeof(data), p);
+    CHECK(all.size() == 2);
+    CHECK(all[0] == reinterpret_cast<uintptr_t>(data));
+    CHECK(all[1] == reinterpret_cast<uintptr_t>(data + 4));  // ends exactly at the buffer end
+    CHECK(!tp::pattern::FindUnique(data, sizeof(data), p));
+    CHECK(!tp::pattern::FindUnique(data, 1, p));  // anchor byte present but no room
+}
