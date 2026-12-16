@@ -86,7 +86,7 @@ void TabAbout() {
     ImGui::Text("TauPatch %s - community patch for Dead Space 3", TAUPATCH_VERSION_STRING);
     ImGui::Text("License: GPL-2.0");
     ImGui::Separator();
-    ImGui::TextWrapped("Credits: MarkerPatch by Wemino (Dead Space 2), safetyhook, Dear ImGui, mINI.");
+    ImGui::TextWrapped("Credits: MarkerPatch by Wemino (Dead Space 2), BrethrenPatch by RichardHafer (intro logo skip), safetyhook, Dear ImGui, mINI.");
 }
 }
 
