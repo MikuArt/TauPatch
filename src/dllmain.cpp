@@ -4,7 +4,6 @@
 #include "core/plugins.h"
 #include "core/settings.h"
 #include "fixes/fix.h"
-#include "diag/mouse_trace.h"
 #include "render/d3d9_hooks.h"
 #include "version.h"
 
@@ -34,7 +33,6 @@ void Startup() {
 
     fixes::InstallAll();
     render::InstallD3D9Hook();
-    diag::InstallMouseTrace();  // temporary: locating the mouse smoothing
     int plugins = plugins::LoadAll();
     log::Info("startup done (%d plugins)", plugins);
 }

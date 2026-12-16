@@ -25,6 +25,16 @@ int TargetFps(const Settings& s, int monitorHz, bool vsyncActive) {
     return vsyncActive ? 0 : (monitorHz > 0 ? monitorHz : 0);
 }
 
+bool IsMouseDevice(uint8_t deviceType) { return deviceType == 0x12; }
+
+bool RawMouseRate(float stickX, float stickY, float frameTime, float& x, float& y) {
+    if (!(frameTime > 0)) return false;
+    float k = 1.0f / (frameTime * 30.0f);
+    x = stickX * k;
+    y = stickY * k;
+    return true;
+}
+
 Pacing NextDeadline(int64_t deadline, int64_t now, int64_t period) {
     if (now - deadline > period) deadline = now;
     return {deadline, deadline + period};

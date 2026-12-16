@@ -39,8 +39,8 @@ add_library(taupatch SHARED
     src/fixes/movies.cpp
     src/fixes/intro_logos.cpp
     src/fixes/vsync.cpp
+    src/fixes/raw_mouse.cpp
     src/render/frame_limiter.cpp
-    src/diag/mouse_trace.cpp
     src/version.rc
     src/dinput8.def)
 set_target_properties(taupatch PROPERTIES OUTPUT_NAME dinput8)

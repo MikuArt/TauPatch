@@ -57,6 +57,12 @@ void TabDisplay(Settings& s) {
     ImGui::EndDisabled();
 }
 
+void TabMouse(Settings& s) {
+    if (ImGui::Checkbox("Raw mouse input", &s.rawMouse)) MarkChanged();
+    ImGui::TextWrapped("Mouse turns the camera 1:1: no smoothing, no acceleration, no camera lag. "
+                       "Uses the in-game mouse sensitivity. A controller is not affected.");
+}
+
 void TabFrameRate(Settings& s) {
     int hz = render::CurrentMonitorHz();
     if (ImGui::Checkbox("Fix V-Sync (no 30 fps cap)", &s.fixVSync)) MarkChanged();
@@ -115,7 +121,7 @@ void TabAbout() {
     ImGui::Text("TauPatch %s - community patch for Dead Space 3", TAUPATCH_VERSION_STRING);
     ImGui::Text("License: GPL-2.0");
     ImGui::Separator();
-    ImGui::TextWrapped("Credits: MarkerPatch by Wemino (Dead Space 2), BrethrenPatch by RichardHafer (intro logo skip), safetyhook, Dear ImGui, mINI.");
+    ImGui::TextWrapped("Credits: MarkerPatch by Wemino (Dead Space 2), BrethrenPatch by RichardHafer (intro logo skip), DeadSpace3-RawInputMouseFix by slopkhayzo (raw mouse), safetyhook, Dear ImGui, mINI.");
 }
 }
 
@@ -133,6 +139,7 @@ void Draw() {
         if (ImGui::BeginTabBar("tabs")) {
             if (ImGui::BeginTabItem("General")) { TabGeneral(s); ImGui::EndTabItem(); }
             if (ImGui::BeginTabItem("Display")) { TabDisplay(s); ImGui::EndTabItem(); }
+            if (ImGui::BeginTabItem("Mouse")) { TabMouse(s); ImGui::EndTabItem(); }
             if (ImGui::BeginTabItem("Frame rate")) { TabFrameRate(s); ImGui::EndTabItem(); }
             if (ImGui::BeginTabItem("Status")) { TabStatus(); ImGui::EndTabItem(); }
             if (ImGui::BeginTabItem("About")) { TabAbout(); ImGui::EndTabItem(); }

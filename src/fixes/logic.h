@@ -32,4 +32,13 @@ struct Pacing {
     int64_t next;
 };
 Pacing NextDeadline(int64_t deadline, int64_t now, int64_t period);
+
+// Device type the input device manager reports for the mouse (0x12; pads are lower).
+bool IsMouseDevice(uint8_t deviceType);
+
+// Mouse rate for the chase camera, which turns by rate x (frameTime x 30): the game's own mouse
+// stick value (before its smoothing filter) divided by that factor, so the turn is linear in the
+// mouse movement and the same at any frame rate. Returns false, leaving x and y alone, when the
+// frame time is not positive.
+bool RawMouseRate(float stickX, float stickY, float frameTime, float& x, float& y);
 }

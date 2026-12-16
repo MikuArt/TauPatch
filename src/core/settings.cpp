@@ -62,6 +62,7 @@ bool LoadSettings(const std::wstring& path, Settings& out) {
     ReadBool(ini, "General", "NoAttractVideo", out.noAttractVideo);
     ReadBool(ini, "Display", "FOVEnabled", out.fovEnabled);
     ReadFloat(ini, "Display", "FOVScale", out.fovScale);
+    ReadBool(ini, "Mouse", "RawInput", out.rawMouse);
     ReadBool(ini, "FrameRate", "FixVSync", out.fixVSync);
     ReadInt(ini, "FrameRate", "FrameLimit", out.frameLimit);
 
@@ -84,6 +85,7 @@ bool SaveSettings(const std::wstring& path, const Settings& s) {
         ini["General"]["NoAttractVideo"] = s.noAttractVideo ? "1" : "0";
         ini["Display"]["FOVEnabled"] = s.fovEnabled ? "1" : "0";
         ini["Display"]["FOVScale"] = FormatFloat(s.fovScale);
+        ini["Mouse"]["RawInput"] = s.rawMouse ? "1" : "0";
         ini["FrameRate"]["FixVSync"] = s.fixVSync ? "1" : "0";
         ini["FrameRate"]["FrameLimit"] = std::to_string(s.frameLimit);
 

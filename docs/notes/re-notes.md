@@ -76,3 +76,20 @@ re-checked on the tested build:
   monitor rate). Located through its caller in `0x5C3BA0`:
   `8B 45 F0 50 E8 ?? ?? ?? ?? 83 C4 10 80 7D F0 00 0F 84 ?? ?? ?? ?? 80 7D EC 00` (unique).
 - MarkerPatch's DS2 limiter (`fpsLimiter`) has no direct DS3 counterpart.
+
+## Mouse (raw input)
+
+- Mouse rate filter `0040D820` (thiscall: dt, float* x, float* y; ret 0xC). Reads the mouse as a
+  virtual right stick through `00ABC510` (returns at `0040D8DE`, X at [ebp-4], Y at [ebp-8]),
+  averages it over [esi+4] = 1/30 s, blends with the previous window, normalizes by 1/(t x 30)
+  and clamps to ±[esi+0xC] = 2. This is the smoothing and the acceleration. Callers: `0073F402`
+  (chase camera state) and 8 others.
+- Chase camera state `0073F310`: yaw -= [esi+150] (0.0611) x [esi+70] (frameTime x 30) x 2.15 x
+  rate. Linear once the filter returns stick / (frameTime x 30). Measured live: the aim yaw then
+  stops the frame the mouse stops, 0.131 rad per stick unit, frame-rate independent.
+- Orientation damp `0073EF10` (factors at [esp+8], [esp+0xC] on entry), called from the camera
+  update `0074D6F0` at `0074DA6D` (follow, 1 - [esi+148] x dt30), `0074DB89` (aim direction,
+  [esi+5F4]/[esi+5F8] blended in the state function) and `0074DC60` (aim transition). Factors of 1
+  remove the camera lag. Only fixing `0074DA6D` left a drift when not aiming.
+- Active device: `[[011D1914]+578]` == 0x12 for the mouse.
+- Method and damping site from DeadSpace3-RawInputMouseFix by slopkhayzo (MIT).

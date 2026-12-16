@@ -107,3 +107,37 @@ TEST(FrameLimit, DeadlinesKeepCadence) {
     CHECK(NextDeadline(100, 125, 10).wait == 125);
     CHECK(NextDeadline(100, 125, 10).next == 135);
 }
+
+using tp::logic::IsMouseDevice;
+using tp::logic::RawMouseRate;
+
+TEST(RawMouse, RateCancelsTheCameraFrameScale) {
+    // The camera turns by rate x (frameTime x 30): the result must be the stick value itself.
+    float x = 9, y = 9;
+    CHECK(RawMouseRate(0.064f, -0.032f, 0.004f, x, y));
+    CHECK(x * 0.004f * 30 > 0.0639f && x * 0.004f * 30 < 0.0641f);
+    CHECK(y * 0.004f * 30 < -0.0319f && y * 0.004f * 30 > -0.0321f);
+}
+
+TEST(RawMouse, StillMouseGivesZero) {
+    float x = 1, y = 1;
+    CHECK(RawMouseRate(0, 0, 0.004f, x, y));
+    CHECK(x == 0 && y == 0);
+}
+
+TEST(RawMouse, NoFrameTimeKeepsGameValues) {
+    float x = 0.5f, y = 0.25f;
+    CHECK(!RawMouseRate(0.064f, 0.064f, 0.0f, x, y));
+    CHECK(!RawMouseRate(0.064f, 0.064f, -1.0f, x, y));
+    CHECK(x == 0.5f && y == 0.25f);
+}
+
+TEST(RawMouse, OnlyTheMouseDevice) {
+    CHECK(IsMouseDevice(0x12));
+    CHECK(!IsMouseDevice(0x10));
+    CHECK(!IsMouseDevice(0));
+}
+
+TEST(RawMouse, OnByDefault) {
+    CHECK(Settings{}.rawMouse);
+}

@@ -10,6 +10,8 @@ struct Settings {
     // [Display]
     bool fovEnabled = false;
     float fovScale = 1.0f;        // clamped to [0.5, 2.0]
+    // [Mouse]
+    bool rawMouse = true;         // no smoothing, acceleration or camera lag with the mouse
     // [FrameRate]
     bool fixVSync = true;         // game V-Sync caps at 30 fps: replaced by real V-Sync
     int frameLimit = 0;           // 0 = monitor refresh rate, -1 = none, else fps in range
