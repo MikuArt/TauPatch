@@ -1,0 +1,33 @@
+cmake_minimum_required(VERSION 3.24)
+project(TauPatch VERSION 0.1.0 LANGUAGES CXX)
+
+if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
+    message(FATAL_ERROR "TauPatch must be built for Win32 (x86): cmake -A Win32")
+endif()
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+add_compile_definitions(WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+add_compile_options(/utf-8 /W4 /permissive-)
+
+include(cmake/deps.cmake)
+
+# Core: pure logic, no Direct3D / ImGui. Linked by the DLL and the tests.
+add_library(taupatch_core STATIC
+    src/core/log.cpp
+    src/core/paths.cpp)
+target_include_directories(taupatch_core PUBLIC src)
+
+add_library(taupatch SHARED
+    src/dllmain.cpp
+    src/dinput8.def)
+set_target_properties(taupatch PROPERTIES OUTPUT_NAME dinput8)
+target_link_libraries(taupatch PRIVATE taupatch_core safetyhook imgui mini d3d9)
+
+add_executable(taupatch_tests
+    tests/test_main.cpp)
+target_link_libraries(taupatch_tests PRIVATE taupatch_core)
+
+enable_testing()
+add_test(NAME unit COMMAND taupatch_tests)
