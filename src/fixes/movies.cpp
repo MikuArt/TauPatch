@@ -1,10 +1,11 @@
-// Movie filter: the main-menu idle video (NoAttractVideo). Intro logos are not movies, see
-// intro_logos.cpp.
+// No idle video (NoAttractVideo): the main-menu attract video never starts.
 //
-// Every movie goes through a small path builder (0x481530 in the tested build) that turns a
-// name like "attract.vp6" into "movies/<lang>/attract.vp6". It already handles an empty name
-// (early exit), so a skipped movie gets an empty name and fails to open, like MarkerPatch does
-// in Dead Space 2. Every name is logged so the logo movies can be identified.
+// Every frontend movie (attract.vp6, attract_eu.vp6, previously.vp6) is started by one dispatcher
+// (0x50B190 in the tested build, thiscall, (name, a, b), ret 0xC). For a skipped movie we return
+// before it runs, which is exactly what BrethrenPatch (MIT, github.com/RichardHafer/BrethrenPatch)
+// does by replacing the two attract call sites: the menu then sees no movie running and carries
+// on. Hooking the dispatcher instead keeps the setting live. Intro logos are not movies, see
+// intro_logos.cpp. Every movie name is logged.
 #include "core/game_module.h"
 #include "core/log.h"
 #include "fixes/fix.h"
@@ -16,18 +17,18 @@
 
 namespace tp::fixes {
 namespace {
-// Body after the SEH prologue: mov esi,[ebp+0C]; xor ebx,ebx; cmp esi,ebx; je; cmp [esi],bl; je; ...
+// push ebp; mov ebp,esp; sub esp,900; push ebx; mov ebx,ecx; mov ecx,[ebx+2C]; mov eax,[ecx];
+// mov edx,[eax+14]; push esi; call edx; mov esi,FFFFFFBF
 constexpr const char* kPattern =
-    "8B 75 0C 33 DB 3B F3 0F 84 ?? ?? ?? ?? 38 1E 0F 84 ?? ?? ?? ?? 57 89 5D E4 89 5D E8 89 5D EC "
-    "89 5D F0 8B 0D ?? ?? ?? ?? 6A FF 89 5D FC E8 ?? ?? ?? ?? 8B F8 38 5D 10 74 05 BF";
-constexpr uintptr_t kFunctionStartBack = 0x1D;
+    "55 8B EC 81 EC 00 09 00 00 53 8B D9 8B 4B 2C 8B 01 8B 50 14 56 FF D2 BE BF FF FF FF";
 
 safetyhook::InlineHook g_hook;
 
-uintptr_t __cdecl BuildMoviePath(char* out, const char* name, int localized) {
+uintptr_t __fastcall PlayMovie(void* self, void* /*edx*/, const char* name, int a, int b) {
     bool skip = logic::ShouldSkipMovie(name, CurrentSettings());
     if (name && *name) log::Info("movie: %s%s", name, skip ? " -> skipped" : "");
-    return g_hook.call<uintptr_t>(out, skip ? "" : name, localized);
+    if (skip) return 0;  // callers ignore the result
+    return g_hook.thiscall<uintptr_t>(self, name, a, b);
 }
 
 bool Install(std::string& detail) {
@@ -36,22 +37,20 @@ bool Install(std::string& detail) {
         detail = "movie code not found";
         return false;
     }
-    uintptr_t fn = *at - kFunctionStartBack;
-    auto hook = safetyhook::InlineHook::create(reinterpret_cast<void*>(fn), &BuildMoviePath);
+    auto hook = safetyhook::InlineHook::create(reinterpret_cast<void*>(*at), &PlayMovie);
     if (!hook) {
         detail = "cannot hook movie code";
         return false;
     }
     g_hook = std::move(*hook);
-    char buf[64];
-    snprintf(buf, sizeof(buf), "at %08X", static_cast<unsigned>(fn));
+    char buf[48];
+    snprintf(buf, sizeof(buf), "at %08X (live)", static_cast<unsigned>(*at));
     detail = buf;
     return true;
 }
 
 bool AlwaysOn(const Settings&) { return true; }  // reads the setting live
 
-Registrar g_registrar({.name = "No idle video", .enabled = &AlwaysOn,
-                       .install = &Install});
+Registrar g_registrar({.name = "No idle video", .enabled = &AlwaysOn, .install = &Install});
 }
 }

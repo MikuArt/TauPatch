@@ -30,8 +30,12 @@ All findings are static (the game was never run by the tools). Helpers: `tools/r
 - Callers: `0x48164C`, `0x4C9310`, `0x4D398F`, `0x50B287` (play wrapper `0x50B190`), `0x628A96`.
 - `attract.vp6` / `attract_eu.vp6` are started from `0x516B0E` / `0x516B34` (main-menu idle),
   `previously.vp6` from `0x50D823` / `0x50F7D5`.
-- Intro logo names are not in the exe as literals (data-driven UI, `iMsgUIStartCompanyLogos`);
-  TauPatch logs every movie name to identify them.
+- Movie dispatcher `0x50B190`: thiscall `(name, a, b)`, `ret 0xC`, only called directly from the
+  four sites above. Its result is ignored there; after it the menu sets `[esi+0x10]=2`.
+  TauPatch hooks it and returns before it runs for attract videos (BrethrenPatch instead turns
+  the two attract calls into `add esp,0C`, same effect, not live). Signature:
+  `55 8B EC 81 EC 00 09 00 00 53 8B D9 8B 4B 2C 8B 01 8B 50 14 56 FF D2 BE BF FF FF FF` (unique).
+- Intro logos are not movies (see "Startup logos").
 - Signature (body after SEH prologue, function start = match − 0x1D):
   `8B 75 0C 33 DB 3B F3 0F 84 ?? ?? ?? ?? 38 1E 0F 84 ?? ?? ?? ?? 57 89 5D E4 89 5D E8 89 5D EC 89 5D F0 8B 0D ?? ?? ?? ?? 6A FF 89 5D FC E8 ?? ?? ?? ?? 8B F8 38 5D 10 74 05 BF` (unique).
 
