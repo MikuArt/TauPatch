@@ -4,6 +4,7 @@
 #include "core/paths.h"
 #include "core/settings.h"
 #include "fixes/fix.h"
+#include "render/d3d9_hooks.h"
 #include "version.h"
 
 #include <imgui.h>
@@ -56,6 +57,10 @@ void TabDisplay(Settings& s) {
 }
 
 void TabStatus() {
+    float fps = render::CurrentFps();
+    if (fps > 0) ImGui::Text("Frame rate: %.0f fps (average of the last 10 s)", fps);
+    else ImGui::TextDisabled("Frame rate: measuring...");
+    ImGui::Separator();
     if (fixes::All().empty()) {
         ImGui::TextDisabled("No fixes registered.");
         return;

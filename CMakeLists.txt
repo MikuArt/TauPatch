@@ -25,7 +25,8 @@ add_library(taupatch_core STATIC
     src/core/iat.cpp
     src/fixes/fix.cpp
     src/fixes/logic.cpp
-    src/core/mem.cpp)
+    src/core/mem.cpp
+    src/core/fps_meter.cpp)
 target_include_directories(taupatch_core PUBLIC src)
 target_link_libraries(taupatch_core PUBLIC mini)
 
@@ -50,7 +51,8 @@ add_executable(taupatch_tests
     tests/test_input.cpp
     tests/test_hook.cpp
     tests/test_fixes.cpp
-    tests/test_logic.cpp)
+    tests/test_logic.cpp
+    tests/test_fps.cpp)
 target_link_libraries(taupatch_tests PRIVATE taupatch_core safetyhook)
 
 enable_testing()

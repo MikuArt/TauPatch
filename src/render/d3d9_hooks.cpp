@@ -1,5 +1,6 @@
 #include "render/d3d9_hooks.h"
 
+#include "core/fps_meter.h"
 #include "core/iat.h"
 #include "core/log.h"
 #include "core/settings.h"
@@ -11,6 +12,7 @@
 #include <imgui_impl_win32.h>
 #include <safetyhook.hpp>
 
+#include <atomic>
 #include <mutex>
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND, UINT, WPARAM, LPARAM);
@@ -139,10 +141,41 @@ void RenderMenu(IDirect3DDevice9* device) {
     }
 }
 
+FpsMeter g_fps(10.0);  // render thread only
+std::atomic<float> g_lastFps{0.0f};
+
+double NowSeconds() {
+    static const double freq = [] {
+        LARGE_INTEGER f;
+        QueryPerformanceFrequency(&f);
+        return static_cast<double>(f.QuadPart);
+    }();
+    LARGE_INTEGER t;
+    QueryPerformanceCounter(&t);
+    return t.QuadPart / freq;
+}
+
+void MeasureFrame() {
+    g_fps.OnFrame(NowSeconds());
+    FpsMeter::Report r;
+    if (!g_fps.TakeReport(r)) return;
+    g_lastFps = static_cast<float>(r.avgFps);
+    log::Info("fps: %.1f average, slowest frame %.1f ms (last 10 s)", r.avgFps, r.worstMs);
+}
+
+void LogPresentParams(const char* what, const D3DPRESENT_PARAMETERS* p) {
+    if (!p) return;
+    log::Info("%s: %ux%u windowed=%d refresh=%u Hz interval=0x%08lX buffers=%u swap=%d", what,
+              p->BackBufferWidth, p->BackBufferHeight, p->Windowed, p->FullScreen_RefreshRateInHz,
+              p->PresentationInterval, p->BackBufferCount, static_cast<int>(p->SwapEffect));
+}
+
 HRESULT WINAPI HookPresent(IDirect3DDevice9* self, const RECT* src, const RECT* dst, HWND wnd,
                            const RGNDATA* dirty) {
     RenderMenu(self);
-    return g_presentHook.stdcall<HRESULT>(self, src, dst, wnd, dirty);
+    HRESULT hr = g_presentHook.stdcall<HRESULT>(self, src, dst, wnd, dirty);
+    MeasureFrame();
+    return hr;
 }
 
 HRESULT WINAPI HookReset(IDirect3DDevice9* self, D3DPRESENT_PARAMETERS* params) {
@@ -150,6 +183,7 @@ HRESULT WINAPI HookReset(IDirect3DDevice9* self, D3DPRESENT_PARAMETERS* params) 
         std::lock_guard lock(g_imguiMutex);
         if (g_imguiReady) ImGui_ImplDX9_InvalidateDeviceObjects();
     }
+    LogPresentParams("device Reset", params);
     HRESULT hr = g_resetHook.stdcall<HRESULT>(self, params);
     {
         std::lock_guard lock(g_imguiMutex);
@@ -185,9 +219,8 @@ HRESULT WINAPI HookCreateDevice(IDirect3D9* self, UINT adapter, D3DDEVTYPE type,
                                 DWORD flags, D3DPRESENT_PARAMETERS* params,
                                 IDirect3DDevice9** out) {
     HRESULT hr = g_createDeviceHook.stdcall<HRESULT>(self, adapter, type, focus, flags, params, out);
-    log::Info("CreateDevice: hr=0x%08lX %ux%u windowed=%d", hr,
-              params ? params->BackBufferWidth : 0, params ? params->BackBufferHeight : 0,
-              params ? params->Windowed : -1);
+    log::Info("CreateDevice: hr=0x%08lX", hr);
+    LogPresentParams("CreateDevice", params);
     if (SUCCEEDED(hr) && out && *out) {
         HWND window = focus ? focus : (params ? params->hDeviceWindow : nullptr);
         HookDevice(*out, window);
@@ -212,7 +245,14 @@ IDirect3D9* WINAPI HookDirect3DCreate9(UINT sdk) {
 }
 }
 
+float CurrentFps() { return g_lastFps; }
+
 void InstallD3D9Hook() {
+    DEVMODEW mode{};
+    mode.dmSize = sizeof(mode);
+    if (EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &mode))
+        log::Info("monitor: %lux%lu at %lu Hz", mode.dmPelsWidth, mode.dmPelsHeight,
+                  mode.dmDisplayFrequency);
     g_origCreate9 = reinterpret_cast<Direct3DCreate9Fn>(
         iat::Patch("d3d9.dll", "Direct3DCreate9", reinterpret_cast<void*>(&HookDirect3DCreate9)));
     g_origSetCursorPos = reinterpret_cast<SetCursorPosFn>(
