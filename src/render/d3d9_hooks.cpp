@@ -4,6 +4,7 @@
 #include "core/iat.h"
 #include "core/log.h"
 #include "core/settings.h"
+#include "diag/mouse_trace.h"
 #include "fixes/logic.h"
 #include "fixes/vsync.h"
 #include "render/frame_limiter.h"
@@ -185,6 +186,7 @@ void MeasureFrame() {
     log::Info("fps: %.1f average, slowest frame %.1f ms (last 10 s), render thread %lu, %.1f ms/frame in Present",
               r.avgFps, r.worstMs, GetCurrentThreadId(), g_presentMs / (r.frames ? r.frames : 1));
     g_presentMs = 0;
+    diag::ReportMouseTrace();
 }
 
 void LogPresentParams(const char* what, const D3DPRESENT_PARAMETERS* p) {
