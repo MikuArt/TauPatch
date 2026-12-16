@@ -12,9 +12,11 @@
 
 namespace tp::diag {
 namespace {
-// 00895B06: mov ecx,[esi+24]; mov edx,[esp+18]; mov [ecx],edx (lX into the game's axis array) ...
-constexpr const char* kPattern = "8B 4E 24 8B 54 24 18 89 11 8B 46 24 8B 4C 24 1C 89 48 04";
-constexpr uintptr_t kStoreOffset = 7;
+// 00ACBA0F, in the function that polls the 4 analog controls of an input device into
+// edi[0..3] (floats). The mouse is bound to controls 2 and 3 (right stick X/Y), so edi+8 is the
+// mouse X the game's aim code reads, after DirectInput (first trace: 0x894CF0 reads lX).
+constexpr const char* kPattern = "0F B6 96 88 01 00 00 8D 4F 0C 51 52 6A 03 57 53 8B CE E8";
+constexpr uintptr_t kStoreOffset = 0;
 
 safetyhook::MidHook g_hook;
 std::atomic<uintptr_t> g_watched{0};
@@ -72,13 +74,13 @@ DWORD WINAPI ArmAllThreads(LPVOID) {
         CloseHandle(t);
     }
     CloseHandle(snap);
-    log::Info("diag: mouse X at %08X watched on %d threads", static_cast<unsigned>(addr), armed);
+    log::Info("diag: right stick X (mouse) at %08X watched on %d threads", static_cast<unsigned>(addr), armed);
     return 0;
 }
 
 void OnMouseStore(safetyhook::Context& ctx) {
     if (g_armed.exchange(true)) return;
-    g_watched = ctx.ecx;
+    g_watched = ctx.edi + 8;
     if (HANDLE t = CreateThread(nullptr, 0, &ArmAllThreads, nullptr, 0, nullptr)) CloseHandle(t);
 }
 }
