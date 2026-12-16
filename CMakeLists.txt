@@ -22,7 +22,9 @@ add_library(taupatch_core STATIC
     src/core/settings.cpp
     src/core/plugins.cpp
     src/core/input_block.cpp
-    src/core/iat.cpp)
+    src/core/iat.cpp
+    src/fixes/fix.cpp
+    src/fixes/logic.cpp)
 target_include_directories(taupatch_core PUBLIC src)
 target_link_libraries(taupatch_core PUBLIC mini)
 
@@ -31,6 +33,8 @@ add_library(taupatch SHARED
     src/proxy/dinput8_proxy.cpp
     src/render/d3d9_hooks.cpp
     src/ui/menu.cpp
+    src/fixes/fov.cpp
+    src/fixes/movies.cpp
     src/version.rc
     src/dinput8.def)
 set_target_properties(taupatch PROPERTIES OUTPUT_NAME dinput8)
@@ -42,7 +46,9 @@ add_executable(taupatch_tests
     tests/test_pattern.cpp
     tests/test_settings.cpp
     tests/test_input.cpp
-    tests/test_hook.cpp)
+    tests/test_hook.cpp
+    tests/test_fixes.cpp
+    tests/test_logic.cpp)
 target_link_libraries(taupatch_tests PRIVATE taupatch_core safetyhook)
 
 enable_testing()

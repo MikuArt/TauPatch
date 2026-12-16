@@ -3,6 +3,7 @@
 #include "core/log.h"
 #include "core/paths.h"
 #include "core/settings.h"
+#include "fixes/fix.h"
 #include "version.h"
 
 #include <imgui.h>
@@ -17,6 +18,7 @@ bool g_dirty = false;
 ULONGLONG g_lastChange = 0;
 
 void MarkChanged() {
+    fixes::NotifySettingsChanged();
     g_dirty = true;
     g_lastChange = GetTickCount64();
 }
@@ -54,7 +56,30 @@ void TabDisplay(Settings& s) {
 }
 
 void TabStatus() {
-    ImGui::TextDisabled("No fixes registered yet.");
+    if (fixes::All().empty()) {
+        ImGui::TextDisabled("No fixes registered.");
+        return;
+    }
+    if (ImGui::BeginTable("fixes", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders)) {
+        ImGui::TableSetupColumn("Fix");
+        ImGui::TableSetupColumn("State");
+        ImGui::TableSetupColumn("Detail");
+        ImGui::TableHeadersRow();
+        for (const auto& f : fixes::All()) {
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(f.name);
+            ImGui::TableNextColumn();
+            ImVec4 color = f.state == fixes::State::Active     ? ImVec4(0.4f, 0.9f, 0.4f, 1)
+                           : f.state == fixes::State::Disabled ? ImVec4(0.7f, 0.7f, 0.7f, 1)
+                                                               : ImVec4(1.0f, 0.5f, 0.3f, 1);
+            ImGui::TextColored(color, "%s", fixes::StateName(f.state));
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(f.detail.c_str());
+        }
+        ImGui::EndTable();
+    }
+    ImGui::TextDisabled("A fix enabled in the menu after launch becomes active at next launch.");
 }
 
 void TabAbout() {

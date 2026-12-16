@@ -3,6 +3,7 @@
 #include "core/paths.h"
 #include "core/plugins.h"
 #include "core/settings.h"
+#include "fixes/fix.h"
 #include "render/d3d9_hooks.h"
 #include "version.h"
 
@@ -28,6 +29,7 @@ void Startup() {
     log::Info("settings: MenuKey=%d SkipIntro=%d NoAttractVideo=%d FOVEnabled=%d FOVScale=%.2f",
               s.menuKey, s.skipIntro, s.noAttractVideo, s.fovEnabled, s.fovScale);
 
+    fixes::InstallAll();
     render::InstallD3D9Hook();
     int plugins = plugins::LoadAll();
     log::Info("startup done (%d plugins)", plugins);
