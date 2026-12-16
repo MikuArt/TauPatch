@@ -18,8 +18,10 @@ add_library(taupatch_core STATIC
     src/core/log.cpp
     src/core/paths.cpp
     src/core/pattern.cpp
-    src/core/game_module.cpp)
+    src/core/game_module.cpp
+    src/core/settings.cpp)
 target_include_directories(taupatch_core PUBLIC src)
+target_link_libraries(taupatch_core PUBLIC mini)
 
 add_library(taupatch SHARED
     src/dllmain.cpp
@@ -29,7 +31,8 @@ target_link_libraries(taupatch PRIVATE taupatch_core safetyhook imgui mini d3d9)
 
 add_executable(taupatch_tests
     tests/test_main.cpp
-    tests/test_pattern.cpp)
+    tests/test_pattern.cpp
+    tests/test_settings.cpp)
 target_link_libraries(taupatch_tests PRIVATE taupatch_core)
 
 enable_testing()

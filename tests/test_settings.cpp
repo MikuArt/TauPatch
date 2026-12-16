@@ -1,0 +1,92 @@
+#include "test.h"
+
+#include "core/settings.h"
+
+#include <cmath>
+#include <fstream>
+
+using tp::LoadSettings;
+using tp::SaveSettings;
+using tp::Settings;
+
+static void WriteFile(const std::filesystem::path& p, const char* text) {
+    std::ofstream(p, std::ios::binary) << text;
+}
+
+static bool SameAsDefaults(const Settings& s) {
+    Settings d;
+    return s.menuKey == d.menuKey && s.skipIntro == d.skipIntro &&
+           s.noAttractVideo == d.noAttractVideo && s.fovEnabled == d.fovEnabled &&
+           s.fovScale == d.fovScale;
+}
+
+TEST(Settings, MissingFileKeepsDefaults) {
+    auto path = TempFile("missing.ini");
+    Settings s;
+    CHECK(!LoadSettings(path.wstring(), s));
+    CHECK(SameAsDefaults(s));
+}
+
+TEST(Settings, RoundTrip) {
+    auto path = TempFile("roundtrip.ini");
+    Settings in;
+    in.menuKey = 113;
+    in.skipIntro = false;
+    in.noAttractVideo = true;
+    in.fovEnabled = true;
+    in.fovScale = 1.25f;
+    CHECK(SaveSettings(path.wstring(), in));
+    Settings out;
+    CHECK(LoadSettings(path.wstring(), out));
+    CHECK(out.menuKey == 113);
+    CHECK(out.skipIntro == false);
+    CHECK(out.noAttractVideo == true);
+    CHECK(out.fovEnabled == true);
+    CHECK(std::fabs(out.fovScale - 1.25f) < 0.001f);
+}
+
+TEST(Settings, BadValuesFallBack) {
+    auto path = TempFile("bad.ini");
+    WriteFile(path, "[Display]\nFOVScale = abc\nFOVEnabled = maybe\n");
+    Settings s;
+    CHECK(LoadSettings(path.wstring(), s));
+    CHECK(s.fovScale == 1.0f);
+    CHECK(s.fovEnabled == false);
+}
+
+TEST(Settings, OutOfRangeClamped) {
+    auto path = TempFile("range.ini");
+    WriteFile(path, "[Display]\nFOVScale = 9\n");
+    Settings s;
+    LoadSettings(path.wstring(), s);
+    CHECK(s.fovScale == 2.0f);
+    WriteFile(path, "[Display]\nFOVScale = 0.1\n");
+    Settings t;
+    LoadSettings(path.wstring(), t);
+    CHECK(t.fovScale == 0.5f);
+}
+
+TEST(Settings, BoolsAcceptWordsAnyCase) {
+    auto path = TempFile("bools.ini");
+    WriteFile(path, "[General]\nSkipIntro = FALSE\nNoAttractVideo = True\n");
+    Settings s;
+    LoadSettings(path.wstring(), s);
+    CHECK(s.skipIntro == false);
+    CHECK(s.noAttractVideo == true);
+}
+
+TEST(Settings, UnknownKeysPreserved) {
+    auto path = TempFile("unknown.ini");
+    WriteFile(path, "[Custom]\nFoo = bar\n");
+    Settings s;
+    LoadSettings(path.wstring(), s);
+    CHECK(SaveSettings(path.wstring(), s));
+    auto text = ReadAll(path);
+    CHECK(text.find("Foo = bar") != std::string::npos);
+    CHECK(text.find("FOVScale") != std::string::npos);
+}
+
+TEST(Settings, SaveToUnwritablePathReturnsFalse) {
+    Settings s;
+    CHECK(!SaveSettings(L"Z:\\does\\not\\exist\\TauPatch.ini", s));
+}
