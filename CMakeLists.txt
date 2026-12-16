@@ -34,14 +34,16 @@ add_library(taupatch SHARED
     src/version.rc
     src/dinput8.def)
 set_target_properties(taupatch PROPERTIES OUTPUT_NAME dinput8)
+target_link_options(taupatch PRIVATE /MAP)
 target_link_libraries(taupatch PRIVATE taupatch_core safetyhook imgui mini d3d9)
 
 add_executable(taupatch_tests
     tests/test_main.cpp
     tests/test_pattern.cpp
     tests/test_settings.cpp
-    tests/test_input.cpp)
-target_link_libraries(taupatch_tests PRIVATE taupatch_core)
+    tests/test_input.cpp
+    tests/test_hook.cpp)
+target_link_libraries(taupatch_tests PRIVATE taupatch_core safetyhook)
 
 enable_testing()
 add_test(NAME unit COMMAND taupatch_tests)

@@ -3,6 +3,7 @@
 #include "core/input_block.h"
 #include "core/log.h"
 #include "core/paths.h"
+#include "proxy/hook_signatures.h"
 #include "ui/menu.h"
 
 #include <unknwn.h>
@@ -64,7 +65,7 @@ HRESULT WINAPI HookGetDeviceData(void* self, DWORD objSize, void* data, DWORD* i
     return hr;
 }
 
-HRESULT WINAPI HookCreateDevice(void* self, REFGUID guid, void** device, IUnknown* outer) {
+HRESULT WINAPI HookCreateDevice(void* self, CreateDeviceGuid guid, void** device, IUnknown* outer) {
     HRESULT hr = g_createDevice.stdcall<HRESULT>(self, guid, device, outer);
     if (SUCCEEDED(hr) && device && *device) {
         std::lock_guard lock(g_mutex);

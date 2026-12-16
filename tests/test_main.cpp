@@ -39,7 +39,10 @@ TEST(Log, OpenWritesLine) {
     CHECK(ReadAll(path).find("[INFO] hello 42") != std::string::npos);
 }
 
+#include <windows.h>
+
 int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);  // crash = exit, no dialog
     int failedTests = 0;
     for (auto& t : tptest::Registry()) {
         int before = tptest::g_failures;
