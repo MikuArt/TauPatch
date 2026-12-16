@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(TauPatch VERSION 0.1.0 LANGUAGES CXX)
+project(TauPatch VERSION 0.1.0 LANGUAGES CXX RC)
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
     message(FATAL_ERROR "TauPatch must be built for Win32 (x86): cmake -A Win32")
@@ -19,12 +19,15 @@ add_library(taupatch_core STATIC
     src/core/paths.cpp
     src/core/pattern.cpp
     src/core/game_module.cpp
-    src/core/settings.cpp)
+    src/core/settings.cpp
+    src/core/plugins.cpp)
 target_include_directories(taupatch_core PUBLIC src)
 target_link_libraries(taupatch_core PUBLIC mini)
 
 add_library(taupatch SHARED
     src/dllmain.cpp
+    src/proxy/dinput8_proxy.cpp
+    src/version.rc
     src/dinput8.def)
 set_target_properties(taupatch PROPERTIES OUTPUT_NAME dinput8)
 target_link_libraries(taupatch PRIVATE taupatch_core safetyhook imgui mini d3d9)

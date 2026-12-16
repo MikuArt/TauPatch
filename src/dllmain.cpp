@@ -1,14 +1,55 @@
-#include <windows.h>
-#include <unknwn.h>
+#include "core/game_module.h"
+#include "core/log.h"
+#include "core/paths.h"
+#include "core/plugins.h"
+#include "core/settings.h"
+#include "version.h"
 
-// Stub exports; Task 4 forwards them to the real dinput8.dll.
-extern "C" {
-HRESULT WINAPI DirectInput8Create(HINSTANCE, DWORD, REFIID, LPVOID*, LPUNKNOWN) { return E_FAIL; }
-HRESULT WINAPI DllCanUnloadNow() { return S_FALSE; }
-HRESULT WINAPI DllGetClassObject(REFCLSID, REFIID, LPVOID*) { return E_FAIL; }
-HRESULT WINAPI DllRegisterServer() { return E_FAIL; }
-HRESULT WINAPI DllUnregisterServer() { return E_FAIL; }
-const void* WINAPI GetdfDIJoystick() { return nullptr; }
+#include <safetyhook.hpp>
+#include <windows.h>
+
+namespace tp {
+namespace {
+safetyhook::InlineHook g_entryHook;
+
+void Startup() {
+    if (!log::Open(paths::Log())) log::Warn("cannot open %ls", paths::Log().c_str());
+    log::Info("TauPatch %s", TAUPATCH_VERSION_STRING);
+    const auto& m = game::Main();
+    log::Info("exe: timeDateStamp=0x%08X sizeOfImage=0x%08X", m.timeDateStamp, m.sizeOfImage);
+
+    auto& s = CurrentSettings();
+    if (!LoadSettings(paths::Ini(), s)) {
+        log::Info("TauPatch.ini missing: writing defaults");
+        if (!SaveSettings(paths::Ini(), s)) log::Warn("cannot write %ls", paths::Ini().c_str());
+    }
+    log::Info("settings: MenuKey=%d SkipIntro=%d NoAttractVideo=%d FOVEnabled=%d FOVScale=%.2f",
+              s.menuKey, s.skipIntro, s.noAttractVideo, s.fovEnabled, s.fovScale);
+
+    int plugins = plugins::LoadAll();
+    log::Info("startup done (%d plugins)", plugins);
 }
 
-BOOL WINAPI DllMain(HINSTANCE, DWORD, LPVOID) { return TRUE; }
+// Runs in place of the exe's entry point, after the loader lock is released.
+DWORD WINAPI EntryHook(LPVOID param) {
+    static bool started = false;
+    if (!started) {
+        started = true;
+        Startup();
+    }
+    return g_entryHook.stdcall<DWORD>(param);
+}
+}
+}
+
+BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID) {
+    if (reason == DLL_PROCESS_ATTACH) {
+        DisableThreadLibraryCalls(instance);
+        auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+        auto dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+        auto nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+        auto entry = base + nt->OptionalHeader.AddressOfEntryPoint;
+        tp::g_entryHook = safetyhook::create_inline(entry, &tp::EntryHook);
+    }
+    return TRUE;
+}
