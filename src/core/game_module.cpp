@@ -30,6 +30,11 @@ const ModuleInfo& Main() {
     return info;
 }
 
+bool IsKnownBuild(const ModuleInfo& m) {
+    // Tested build (SHA-256 b06504c2...): see docs/specs.
+    return m.timeDateStamp == 0x511E9327 && m.sizeOfImage == 0x012D4000;
+}
+
 std::optional<uintptr_t> Find(std::string_view text) {
     auto p = pattern::Parse(text);
     if (!p) {

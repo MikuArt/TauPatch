@@ -44,3 +44,14 @@ TEST(Pattern, MatchAtBufferEnd) {
     CHECK(r && *r == reinterpret_cast<uintptr_t>(buf + 1));
     CHECK(!FindUnique(buf, sizeof(buf), *Parse("00 11 22 33")));
 }
+
+#include "core/game_module.h"
+
+TEST(Game, KnownBuildRecognised) {
+    tp::game::ModuleInfo m;
+    m.timeDateStamp = 0x511E9327;
+    m.sizeOfImage = 0x012D4000;
+    CHECK(tp::game::IsKnownBuild(m));
+    m.timeDateStamp = 0x12345678;
+    CHECK(!tp::game::IsKnownBuild(m));
+}

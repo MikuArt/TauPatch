@@ -15,6 +15,8 @@ struct ModuleInfo {
 
 // The main exe (deadspace3.exe), read from its in-memory PE headers.
 const ModuleInfo& Main();
+// True for the builds TauPatch was tested on (timestamp + image size).
+bool IsKnownBuild(const ModuleInfo& m);
 // Parse + scan .text of the main exe; a value only on a unique match.
 // Misses are logged with the pattern text and match count.
 std::optional<uintptr_t> Find(std::string_view pattern);

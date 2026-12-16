@@ -17,6 +17,7 @@ void Startup() {
     log::Info("TauPatch %s", TAUPATCH_VERSION_STRING);
     const auto& m = game::Main();
     log::Info("exe: timeDateStamp=0x%08X sizeOfImage=0x%08X", m.timeDateStamp, m.sizeOfImage);
+    if (!game::IsKnownBuild(m)) log::Warn("untested game build: some fixes may be disabled");
 
     auto& s = CurrentSettings();
     if (!LoadSettings(paths::Ini(), s)) {
