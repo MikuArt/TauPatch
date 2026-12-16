@@ -20,13 +20,17 @@ add_library(taupatch_core STATIC
     src/core/pattern.cpp
     src/core/game_module.cpp
     src/core/settings.cpp
-    src/core/plugins.cpp)
+    src/core/plugins.cpp
+    src/core/input_block.cpp
+    src/core/iat.cpp)
 target_include_directories(taupatch_core PUBLIC src)
 target_link_libraries(taupatch_core PUBLIC mini)
 
 add_library(taupatch SHARED
     src/dllmain.cpp
     src/proxy/dinput8_proxy.cpp
+    src/render/d3d9_hooks.cpp
+    src/ui/menu.cpp
     src/version.rc
     src/dinput8.def)
 set_target_properties(taupatch PROPERTIES OUTPUT_NAME dinput8)
@@ -35,7 +39,8 @@ target_link_libraries(taupatch PRIVATE taupatch_core safetyhook imgui mini d3d9)
 add_executable(taupatch_tests
     tests/test_main.cpp
     tests/test_pattern.cpp
-    tests/test_settings.cpp)
+    tests/test_settings.cpp
+    tests/test_input.cpp)
 target_link_libraries(taupatch_tests PRIVATE taupatch_core)
 
 enable_testing()

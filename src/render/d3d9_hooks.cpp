@@ -1,0 +1,229 @@
+#include "render/d3d9_hooks.h"
+
+#include "core/iat.h"
+#include "core/log.h"
+#include "core/settings.h"
+#include "ui/menu.h"
+
+#include <d3d9.h>
+#include <imgui.h>
+#include <imgui_impl_dx9.h>
+#include <imgui_impl_win32.h>
+#include <safetyhook.hpp>
+
+#include <mutex>
+
+extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND, UINT, WPARAM, LPARAM);
+
+namespace tp::render {
+namespace {
+// vtable indices
+constexpr size_t kD3D9CreateDevice = 16;
+constexpr size_t kDeviceReset = 16;
+constexpr size_t kDevicePresent = 17;
+
+using Direct3DCreate9Fn = IDirect3D9*(WINAPI*)(UINT);
+Direct3DCreate9Fn g_origCreate9 = nullptr;
+
+// Inline hooks on the functions the vtables point to: they cover every object of the
+// class (the game may create several IDirect3D9 objects) and outlive any one object.
+std::mutex g_hookMutex;
+safetyhook::InlineHook g_createDeviceHook;
+safetyhook::InlineHook g_resetHook;
+safetyhook::InlineHook g_presentHook;
+bool g_d3dHooked = false;
+bool g_deviceHooked = false;
+
+void* VtableEntry(void* object, size_t index) {
+    return (*reinterpret_cast<void***>(object))[index];
+}
+
+// Guards ImGui: the window thread feeds input, the render thread builds frames.
+std::recursive_mutex g_imguiMutex;
+bool g_imguiReady = false;
+HWND g_window = nullptr;
+WNDPROC g_origWndProc = nullptr;
+
+using SetCursorPosFn = BOOL(WINAPI*)(int, int);
+using ClipCursorFn = BOOL(WINAPI*)(const RECT*);
+using GetAsyncKeyStateFn = SHORT(WINAPI*)(int);
+SetCursorPosFn g_origSetCursorPos = nullptr;
+ClipCursorFn g_origClipCursor = nullptr;
+GetAsyncKeyStateFn g_origGetAsyncKeyState = nullptr;
+
+// While the menu is open the game must not recentre, clip or poll the cursor/keys.
+BOOL WINAPI HookSetCursorPos(int x, int y) {
+    if (ui::IsMenuOpen()) return TRUE;
+    return g_origSetCursorPos(x, y);
+}
+BOOL WINAPI HookClipCursor(const RECT* rect) {
+    if (ui::IsMenuOpen()) return g_origClipCursor(nullptr);
+    return g_origClipCursor(rect);
+}
+SHORT WINAPI HookGetAsyncKeyState(int vk) {
+    if (ui::IsMenuOpen()) return 0;
+    return g_origGetAsyncKeyState(vk);
+}
+
+bool IsInputMessage(UINT msg) {
+    return (msg >= WM_KEYFIRST && msg <= WM_KEYLAST) ||
+           (msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST) || msg == WM_INPUT;
+}
+
+LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_KEYDOWN && static_cast<int>(wp) == CurrentSettings().menuKey &&
+        !(lp & (1 << 30))) {
+        bool open = !ui::IsMenuOpen();
+        ui::SetMenuOpen(open);
+        if (open) g_origClipCursor(nullptr);
+        return 0;
+    }
+    if (ui::IsMenuOpen()) {
+        {
+            std::lock_guard lock(g_imguiMutex);
+            if (g_imguiReady) ImGui_ImplWin32_WndProcHandler(hwnd, msg, wp, lp);
+        }
+        if (IsInputMessage(msg)) return 0;
+        if (msg == WM_SETCURSOR) return TRUE;
+    }
+    return CallWindowProcW(g_origWndProc, hwnd, msg, wp, lp);
+}
+
+void InitImGui(IDirect3DDevice9* device) {
+    ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    io.IniFilename = nullptr;
+    io.LogFilename = nullptr;
+    RECT rc{};
+    GetClientRect(g_window, &rc);
+    float scale = rc.bottom > 0 ? static_cast<float>(rc.bottom) / 1080.0f : 1.0f;
+    if (scale < 1.0f) scale = 1.0f;
+    ImGui::StyleColorsDark();
+    ImGui::GetStyle().ScaleAllSizes(scale);
+    ImGui::GetStyle().FontScaleMain = scale;
+    ImGui_ImplWin32_Init(g_window);
+    ImGui_ImplDX9_Init(device);
+    g_imguiReady = true;
+    log::Info("menu: ImGui ready (scale %.2f)", scale);
+}
+
+void RenderMenu(IDirect3DDevice9* device) {
+    std::lock_guard lock(g_imguiMutex);
+    if (!g_imguiReady) InitImGui(device);
+    ui::Tick();
+    if (!ui::IsMenuOpen()) return;
+
+    ImGui::GetIO().MouseDrawCursor = true;
+    ImGui_ImplDX9_NewFrame();
+    ImGui_ImplWin32_NewFrame();
+    ImGui::NewFrame();
+    ui::Draw();
+    ImGui::EndFrame();
+    ImGui::Render();
+
+    // Draw onto the back buffer, whatever render target the game left bound.
+    IDirect3DSurface9* backBuffer = nullptr;
+    IDirect3DSurface9* previousTarget = nullptr;
+    device->GetRenderTarget(0, &previousTarget);
+    if (SUCCEEDED(device->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &backBuffer))) {
+        device->SetRenderTarget(0, backBuffer);
+        if (SUCCEEDED(device->BeginScene())) {
+            ImGui_ImplDX9_RenderDrawData(ImGui::GetDrawData());
+            device->EndScene();
+        }
+        backBuffer->Release();
+    }
+    if (previousTarget) {
+        device->SetRenderTarget(0, previousTarget);
+        previousTarget->Release();
+    }
+}
+
+HRESULT WINAPI HookPresent(IDirect3DDevice9* self, const RECT* src, const RECT* dst, HWND wnd,
+                           const RGNDATA* dirty) {
+    RenderMenu(self);
+    return g_presentHook.stdcall<HRESULT>(self, src, dst, wnd, dirty);
+}
+
+HRESULT WINAPI HookReset(IDirect3DDevice9* self, D3DPRESENT_PARAMETERS* params) {
+    {
+        std::lock_guard lock(g_imguiMutex);
+        if (g_imguiReady) ImGui_ImplDX9_InvalidateDeviceObjects();
+    }
+    HRESULT hr = g_resetHook.stdcall<HRESULT>(self, params);
+    {
+        std::lock_guard lock(g_imguiMutex);
+        if (g_imguiReady && SUCCEEDED(hr)) ImGui_ImplDX9_CreateDeviceObjects();
+    }
+    log::Info("device Reset: hr=0x%08lX", hr);
+    return hr;
+}
+
+void HookDevice(IDirect3DDevice9* device, HWND window) {
+    std::lock_guard lock(g_hookMutex);
+    if (g_deviceHooked) {
+        log::Warn("second D3D9 device created: menu stays on the first one");
+        return;
+    }
+    auto reset = safetyhook::InlineHook::create(VtableEntry(device, kDeviceReset), &HookReset);
+    auto present = safetyhook::InlineHook::create(VtableEntry(device, kDevicePresent), &HookPresent);
+    if (!reset || !present) {
+        log::Error("cannot hook D3D9 Present/Reset");
+        return;
+    }
+    g_resetHook = std::move(*reset);
+    g_presentHook = std::move(*present);
+    g_deviceHooked = true;
+
+    g_window = window;
+    g_origWndProc = reinterpret_cast<WNDPROC>(
+        SetWindowLongW(window, GWL_WNDPROC, reinterpret_cast<LONG>(&WndProc)));
+    log::Info("D3D9 device hooked (window %p)", window);
+}
+
+HRESULT WINAPI HookCreateDevice(IDirect3D9* self, UINT adapter, D3DDEVTYPE type, HWND focus,
+                                DWORD flags, D3DPRESENT_PARAMETERS* params,
+                                IDirect3DDevice9** out) {
+    HRESULT hr = g_createDeviceHook.stdcall<HRESULT>(self, adapter, type, focus, flags, params, out);
+    log::Info("CreateDevice: hr=0x%08lX %ux%u windowed=%d", hr,
+              params ? params->BackBufferWidth : 0, params ? params->BackBufferHeight : 0,
+              params ? params->Windowed : -1);
+    if (SUCCEEDED(hr) && out && *out) {
+        HWND window = focus ? focus : (params ? params->hDeviceWindow : nullptr);
+        HookDevice(*out, window);
+    }
+    return hr;
+}
+
+IDirect3D9* WINAPI HookDirect3DCreate9(UINT sdk) {
+    IDirect3D9* d3d = g_origCreate9(sdk);
+    std::lock_guard lock(g_hookMutex);
+    if (d3d && !g_d3dHooked) {
+        auto hook = safetyhook::InlineHook::create(VtableEntry(d3d, kD3D9CreateDevice), &HookCreateDevice);
+        if (hook) {
+            g_createDeviceHook = std::move(*hook);
+            g_d3dHooked = true;
+            log::Info("Direct3DCreate9 hooked");
+        } else {
+            log::Error("cannot hook IDirect3D9::CreateDevice");
+        }
+    }
+    return d3d;
+}
+}
+
+void InstallD3D9Hook() {
+    g_origCreate9 = reinterpret_cast<Direct3DCreate9Fn>(
+        iat::Patch("d3d9.dll", "Direct3DCreate9", reinterpret_cast<void*>(&HookDirect3DCreate9)));
+    g_origSetCursorPos = reinterpret_cast<SetCursorPosFn>(
+        iat::Patch("USER32.dll", "SetCursorPos", reinterpret_cast<void*>(&HookSetCursorPos)));
+    g_origClipCursor = reinterpret_cast<ClipCursorFn>(
+        iat::Patch("USER32.dll", "ClipCursor", reinterpret_cast<void*>(&HookClipCursor)));
+    g_origGetAsyncKeyState = reinterpret_cast<GetAsyncKeyStateFn>(iat::Patch(
+        "USER32.dll", "GetAsyncKeyState", reinterpret_cast<void*>(&HookGetAsyncKeyState)));
+    if (!g_origClipCursor) g_origClipCursor = &ClipCursor;
+    if (!g_origSetCursorPos) g_origSetCursorPos = &SetCursorPos;
+    if (!g_origGetAsyncKeyState) g_origGetAsyncKeyState = &GetAsyncKeyState;
+    log::Info("menu hooks: %s", g_origCreate9 ? "installed" : "Direct3DCreate9 import NOT FOUND");
+}
+}

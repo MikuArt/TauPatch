@@ -1,9 +1,12 @@
 #include "proxy/dinput8_proxy.h"
 
+#include "core/input_block.h"
 #include "core/log.h"
 #include "core/paths.h"
+#include "ui/menu.h"
 
 #include <unknwn.h>
+#include <safetyhook.hpp>
 
 #include <mutex>
 #include <string>
@@ -34,6 +37,61 @@ Fn Real(const char* name) {
     HMODULE m = RealDInput8();
     return m ? reinterpret_cast<Fn>(GetProcAddress(m, name)) : nullptr;
 }
+
+// While the TauPatch menu is open the game sees no keyboard/mouse/pad input. The original
+// calls still run so the device buffers drain and nothing is stuck when the menu closes.
+namespace {
+constexpr size_t kDInputCreateDevice = 3;   // IDirectInput8::CreateDevice
+constexpr size_t kDeviceGetState = 9;       // IDirectInputDevice8::GetDeviceState
+constexpr size_t kDeviceGetData = 10;       // IDirectInputDevice8::GetDeviceData
+
+std::mutex g_mutex;
+safetyhook::InlineHook g_createDevice, g_getState, g_getData;
+
+void* VtableEntry(void* object, size_t index) {
+    return (*reinterpret_cast<void***>(object))[index];
+}
+
+HRESULT WINAPI HookGetDeviceState(void* self, DWORD size, void* data) {
+    HRESULT hr = g_getState.stdcall<HRESULT>(self, size, data);
+    if (ui::IsMenuOpen()) input::BlockState(data, size);
+    return hr;
+}
+
+HRESULT WINAPI HookGetDeviceData(void* self, DWORD objSize, void* data, DWORD* inOut, DWORD flags) {
+    HRESULT hr = g_getData.stdcall<HRESULT>(self, objSize, data, inOut, flags);
+    if (ui::IsMenuOpen()) input::BlockData(inOut);
+    return hr;
+}
+
+HRESULT WINAPI HookCreateDevice(void* self, REFGUID guid, void** device, IUnknown* outer) {
+    HRESULT hr = g_createDevice.stdcall<HRESULT>(self, guid, device, outer);
+    if (SUCCEEDED(hr) && device && *device) {
+        std::lock_guard lock(g_mutex);
+        if (!g_getState) {
+            auto st = safetyhook::InlineHook::create(VtableEntry(*device, kDeviceGetState), &HookGetDeviceState);
+            auto dt = safetyhook::InlineHook::create(VtableEntry(*device, kDeviceGetData), &HookGetDeviceData);
+            if (st && dt) {
+                g_getState = std::move(*st);
+                g_getData = std::move(*dt);
+                log::Info("dinput8: device input hooks installed");
+            } else {
+                log::Error("dinput8: cannot hook device input (menu will not block game input)");
+            }
+        }
+    }
+    return hr;
+}
+
+void HookDirectInput(void* dinput) {
+    std::lock_guard lock(g_mutex);
+    if (g_createDevice) return;
+    if (auto h = safetyhook::InlineHook::create(VtableEntry(dinput, kDInputCreateDevice), &HookCreateDevice))
+        g_createDevice = std::move(*h);
+    else
+        log::Error("dinput8: cannot hook CreateDevice");
+}
+}
 }
 
 using tp::proxy::Real;
@@ -44,7 +102,10 @@ HRESULT WINAPI DirectInput8Create(HINSTANCE inst, DWORD version, REFIID riid, LP
                                   IUnknown* outer) {
     using Fn = HRESULT(WINAPI*)(HINSTANCE, DWORD, REFIID, LPVOID*, IUnknown*);
     auto fn = Real<Fn>("DirectInput8Create");
-    return fn ? fn(inst, version, riid, out, outer) : E_FAIL;
+    if (!fn) return E_FAIL;
+    HRESULT hr = fn(inst, version, riid, out, outer);
+    if (SUCCEEDED(hr) && out && *out) tp::proxy::HookDirectInput(*out);
+    return hr;
 }
 HRESULT WINAPI DllCanUnloadNow() {
     auto fn = Real<HRESULT(WINAPI*)()>("DllCanUnloadNow");
