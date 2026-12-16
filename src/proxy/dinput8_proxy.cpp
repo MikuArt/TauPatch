@@ -9,7 +9,9 @@
 #include <unknwn.h>
 #include <safetyhook.hpp>
 
+#include <intrin.h>
 #include <mutex>
+#include <vector>
 #include <string>
 
 namespace tp::proxy {
@@ -53,13 +55,27 @@ void* VtableEntry(void* object, size_t index) {
     return (*reinterpret_cast<void***>(object))[index];
 }
 
+// Logs each distinct game call site once (which code reads which device, and how).
+void NoteCaller(const char* what, void* caller, DWORD size) {
+    static std::mutex m;
+    static std::vector<std::pair<void*, DWORD>> seen;
+    std::lock_guard lock(m);
+    for (auto& e : seen)
+        if (e.first == caller && e.second == size) return;
+    if (seen.size() >= 32) return;
+    seen.emplace_back(caller, size);
+    log::Info("dinput8: %s called from %p (size %lu)", what, caller, size);
+}
+
 HRESULT WINAPI HookGetDeviceState(void* self, DWORD size, void* data) {
+    NoteCaller("GetDeviceState", _ReturnAddress(), size);
     HRESULT hr = g_getState.stdcall<HRESULT>(self, size, data);
     if (ui::IsMenuOpen()) input::BlockState(data, size);
     return hr;
 }
 
 HRESULT WINAPI HookGetDeviceData(void* self, DWORD objSize, void* data, DWORD* inOut, DWORD flags) {
+    NoteCaller("GetDeviceData", _ReturnAddress(), objSize);
     HRESULT hr = g_getData.stdcall<HRESULT>(self, objSize, data, inOut, flags);
     if (ui::IsMenuOpen()) input::BlockData(inOut);
     return hr;
@@ -67,6 +83,9 @@ HRESULT WINAPI HookGetDeviceData(void* self, DWORD objSize, void* data, DWORD* i
 
 HRESULT WINAPI HookCreateDevice(void* self, CreateDeviceGuid guid, void** device, IUnknown* outer) {
     HRESULT hr = g_createDevice.stdcall<HRESULT>(self, guid, device, outer);
+    if (guid)
+        log::Info("dinput8: CreateDevice {%08lX-...} from %p: hr=0x%08lX", guid->Data1,
+                  _ReturnAddress(), hr);  // 6F1D2B60 = system mouse, 6F1D2B61 = keyboard
     if (SUCCEEDED(hr) && device && *device) {
         std::lock_guard lock(g_mutex);
         if (!g_getState) {
