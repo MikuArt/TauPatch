@@ -4,6 +4,7 @@
 #include "core/iat.h"
 #include "core/log.h"
 #include "core/settings.h"
+#include "diag/waits.h"
 #include "ui/menu.h"
 
 #include <d3d9.h>
@@ -143,6 +144,7 @@ void RenderMenu(IDirect3DDevice9* device) {
 
 FpsMeter g_fps(10.0);  // render thread only
 std::atomic<float> g_lastFps{0.0f};
+double g_presentMs = 0;  // time spent in the real Present during the current window
 
 double NowSeconds() {
     static const double freq = [] {
@@ -160,7 +162,10 @@ void MeasureFrame() {
     FpsMeter::Report r;
     if (!g_fps.TakeReport(r)) return;
     g_lastFps = static_cast<float>(r.avgFps);
-    log::Info("fps: %.1f average, slowest frame %.1f ms (last 10 s)", r.avgFps, r.worstMs);
+    log::Info("fps: %.1f average, slowest frame %.1f ms (last 10 s), render thread %lu, %.1f ms/frame in Present",
+              r.avgFps, r.worstMs, GetCurrentThreadId(), g_presentMs / (r.frames ? r.frames : 1));
+    g_presentMs = 0;
+    diag::ReportWaits();
 }
 
 void LogPresentParams(const char* what, const D3DPRESENT_PARAMETERS* p) {
@@ -173,7 +178,9 @@ void LogPresentParams(const char* what, const D3DPRESENT_PARAMETERS* p) {
 HRESULT WINAPI HookPresent(IDirect3DDevice9* self, const RECT* src, const RECT* dst, HWND wnd,
                            const RGNDATA* dirty) {
     RenderMenu(self);
+    double before = NowSeconds();
     HRESULT hr = g_presentHook.stdcall<HRESULT>(self, src, dst, wnd, dirty);
+    g_presentMs += (NowSeconds() - before) * 1000.0;
     MeasureFrame();
     return hr;
 }

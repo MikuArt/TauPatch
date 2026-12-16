@@ -4,6 +4,7 @@
 #include "core/plugins.h"
 #include "core/settings.h"
 #include "fixes/fix.h"
+#include "diag/waits.h"
 #include "render/d3d9_hooks.h"
 #include "version.h"
 
@@ -31,6 +32,7 @@ void Startup() {
 
     fixes::InstallAll();
     render::InstallD3D9Hook();
+    diag::InstallWaitProbe();  // temporary: locating the 30 fps cap
     int plugins = plugins::LoadAll();
     log::Info("startup done (%d plugins)", plugins);
 }
