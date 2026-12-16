@@ -16,7 +16,9 @@ include(cmake/deps.cmake)
 # Core: pure logic, no Direct3D / ImGui. Linked by the DLL and the tests.
 add_library(taupatch_core STATIC
     src/core/log.cpp
-    src/core/paths.cpp)
+    src/core/paths.cpp
+    src/core/pattern.cpp
+    src/core/game_module.cpp)
 target_include_directories(taupatch_core PUBLIC src)
 
 add_library(taupatch SHARED
@@ -26,7 +28,8 @@ set_target_properties(taupatch PROPERTIES OUTPUT_NAME dinput8)
 target_link_libraries(taupatch PRIVATE taupatch_core safetyhook imgui mini d3d9)
 
 add_executable(taupatch_tests
-    tests/test_main.cpp)
+    tests/test_main.cpp
+    tests/test_pattern.cpp)
 target_link_libraries(taupatch_tests PRIVATE taupatch_core)
 
 enable_testing()
