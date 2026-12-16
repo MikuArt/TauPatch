@@ -24,7 +24,8 @@ add_library(taupatch_core STATIC
     src/core/input_block.cpp
     src/core/iat.cpp
     src/fixes/fix.cpp
-    src/fixes/logic.cpp)
+    src/fixes/logic.cpp
+    src/core/mem.cpp)
 target_include_directories(taupatch_core PUBLIC src)
 target_link_libraries(taupatch_core PUBLIC mini)
 
@@ -35,6 +36,7 @@ add_library(taupatch SHARED
     src/ui/menu.cpp
     src/fixes/fov.cpp
     src/fixes/movies.cpp
+    src/fixes/intro_logos.cpp
     src/version.rc
     src/dinput8.def)
 set_target_properties(taupatch PROPERTIES OUTPUT_NAME dinput8)

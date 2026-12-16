@@ -1,4 +1,5 @@
-// Movie filter: skip intro logos (SkipIntro) and the main-menu idle video (NoAttractVideo).
+// Movie filter: the main-menu idle video (NoAttractVideo). Intro logos are not movies, see
+// intro_logos.cpp.
 //
 // Every movie goes through a small path builder (0x481530 in the tested build) that turns a
 // name like "attract.vp6" into "movies/<lang>/attract.vp6". It already handles an empty name
@@ -48,9 +49,9 @@ bool Install(std::string& detail) {
     return true;
 }
 
-bool AlwaysOn(const Settings&) { return true; }  // reads both settings live
+bool AlwaysOn(const Settings&) { return true; }  // reads the setting live
 
-Registrar g_registrar({.name = "Movies (skip intro / idle video)", .enabled = &AlwaysOn,
+Registrar g_registrar({.name = "No idle video", .enabled = &AlwaysOn,
                        .install = &Install});
 }
 }

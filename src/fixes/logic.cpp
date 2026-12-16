@@ -1,5 +1,7 @@
 #include "fixes/logic.h"
 
+#include "core/mem.h"
+
 #include <cstring>
 
 namespace tp::logic {
@@ -14,7 +16,17 @@ bool Is(const char* name, const char* expected) { return _stricmp(name, expected
 bool ShouldSkipMovie(const char* name, const Settings& s) {
     if (!name || !*name) return false;
     if (s.noAttractVideo && (Is(name, "attract.vp6") || Is(name, "attract_eu.vp6"))) return true;
-    // Intro logo movie names are added here once identified from TauPatch.log.
     return false;
+}
+
+bool PatchStartupLogos(uintptr_t fldSite) {
+    auto code = reinterpret_cast<const uint8_t*>(fldSite);
+    const uintptr_t sendSite = fldSite - 14;
+    if (*reinterpret_cast<const uint8_t*>(sendSite) != 0xE8) return false;  // call rel32
+    if (code[0] != 0xD9 || code[1] != 0x05) return false;                   // fld dword [imm32]
+    // The send is cdecl and the caller pops its arguments afterwards (add esp,14), so it can go.
+    const uint8_t nops[] = {0x90, 0x90, 0x90, 0x90, 0x90};
+    const uint8_t fldz[] = {0xD9, 0xEE, 0x90, 0x90, 0x90, 0x90};
+    return mem::Write(sendSite, nops, sizeof(nops)) && mem::Write(fldSite, fldz, sizeof(fldz));
 }
 }

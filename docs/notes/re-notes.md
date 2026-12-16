@@ -39,3 +39,20 @@ All findings are static (the game was never run by the tools). Helpers: `tools/r
 
 - MarkerPatch (GPL-2.0) addresses for DS2 1.0 (`Dec 14 2010`, column 0 of its table) are a guide,
   but DS3 code differs enough that direct signature ports failed (camera, RtMoviePlayer).
+
+## Startup logos
+
+Found by BrethrenPatch (MIT, github.com/RichardHafer/BrethrenPatch, `src/SkipStartupLogos.cpp`),
+re-checked on the tested build:
+
+- The EA / Visceral logos are a frontend state, not a movie (no `movie:` line ever logged for them).
+- `0x53B580` enters the frontend: if the "logos already shown" flag (bit 3 of `[this+0x14]`) is set
+  it jumps straight to `0x53A2F0` (next stage), else to `0x51F890` (start logos).
+- `0x51F890` sends `iMsgUIStartCompanyLogos` (`call 0xA7DE60` at `0x51F8FE`, cdecl; the caller
+  pops all three calls' 0x14 bytes with one `add esp,14`), then `fld [0xD44208]` (= 9.0f, read
+  only here) → `fstp [edi+0x10]` arms the state timer, `mov [edi+0x28],1`.
+- `0x53B5F0` ticks the timer down by the frame time and calls `0x53A2F0` when it reaches 0.
+- TauPatch: NOP the send and replace the `fld` by `fldz` → the next tick reaches `0x53A2F0`,
+  the same place the game goes when the logos were already shown.
+- The "Dead Space 3" title logo (`iMsgUIStartGameLogo`, `0x4FFBDD`) arms no timer and is left alone.
+- Signature: `D9 05 08 42 D4 00 83 C4 14 D9 5F 10 C7 47 28 01 00 00 00` (unique, at `0x51F90C`).

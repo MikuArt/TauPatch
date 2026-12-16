@@ -2,6 +2,9 @@
 
 #include "fixes/logic.h"
 
+#include <cstdint>
+#include <cstring>
+
 using tp::Settings;
 using tp::logic::FovScaleFor;
 using tp::logic::ShouldSkipMovie;
@@ -43,4 +46,31 @@ TEST(Movies, NullOrEmptyNeverSkipped) {
     s.skipIntro = true;
     CHECK(!ShouldSkipMovie(nullptr, s));
     CHECK(!ShouldSkipMovie("", s));
+}
+
+// Bytes of deadspace3.exe 0x51F8FE..0x51F918: send iMsgUIStartCompanyLogos, release, arm 9 s timer.
+static const uint8_t kLogoCode[] = {
+    0xE8, 0x5D, 0xE5, 0x55, 0x00,                    // call  send company-logo message
+    0x8D, 0x45, 0xF8, 0x50, 0xE8, 0xA4, 0xDB, 0x55, 0x00,  // lea/push/call release
+    0xD9, 0x05, 0x08, 0x42, 0xD4, 0x00,              // fld   [9.0f]
+    0x83, 0xC4, 0x14, 0xD9, 0x5F, 0x10};             // add esp,14; fstp [edi+10]
+
+TEST(Logos, SendRemovedAndTimerZeroed) {
+    uint8_t code[sizeof(kLogoCode)];
+    memcpy(code, kLogoCode, sizeof(code));
+    CHECK(tp::logic::PatchStartupLogos(reinterpret_cast<uintptr_t>(code + 14)));
+    const uint8_t expectedCall[] = {0x90, 0x90, 0x90, 0x90, 0x90};
+    const uint8_t expectedFld[] = {0xD9, 0xEE, 0x90, 0x90, 0x90, 0x90};  // fldz
+    CHECK(memcmp(code, expectedCall, 5) == 0);
+    CHECK(memcmp(code + 5, kLogoCode + 5, 9) == 0);
+    CHECK(memcmp(code + 14, expectedFld, 6) == 0);
+    CHECK(memcmp(code + 20, kLogoCode + 20, 6) == 0);
+}
+
+TEST(Logos, UnexpectedCodeLeftAlone) {
+    uint8_t code[sizeof(kLogoCode)];
+    memcpy(code, kLogoCode, sizeof(code));
+    code[0] = 0x90;  // not a call any more
+    CHECK(!tp::logic::PatchStartupLogos(reinterpret_cast<uintptr_t>(code + 14)));
+    CHECK(memcmp(code + 1, kLogoCode + 1, sizeof(code) - 1) == 0);
 }
