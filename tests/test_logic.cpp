@@ -74,3 +74,36 @@ TEST(Logos, UnexpectedCodeLeftAlone) {
     CHECK(!tp::logic::PatchStartupLogos(reinterpret_cast<uintptr_t>(code + 14)));
     CHECK(memcmp(code + 1, kLogoCode + 1, sizeof(code) - 1) == 0);
 }
+
+using tp::logic::TargetFps;
+
+TEST(FrameLimit, AutoFollowsMonitorWithoutVSync) {
+    Settings s;
+    s.frameLimit = 0;
+    CHECK(TargetFps(s, 280, false) == 280);
+    CHECK(TargetFps(s, 0, false) == 0);    // monitor rate unknown: no limit
+    CHECK(TargetFps(s, 280, true) == 0);   // V-Sync already paces at the monitor rate
+}
+
+TEST(FrameLimit, CustomAndOff) {
+    Settings s;
+    s.frameLimit = 141;
+    CHECK(TargetFps(s, 280, false) == 141);
+    CHECK(TargetFps(s, 280, true) == 141);  // below the refresh rate: still applies
+    s.frameLimit = -1;
+    CHECK(TargetFps(s, 280, false) == 0);
+}
+
+using tp::logic::NextDeadline;
+
+TEST(FrameLimit, DeadlinesKeepCadence) {
+    // period 10: on time -> wait until the deadline, next one 10 later
+    CHECK(NextDeadline(100, 95, 10).wait == 100);
+    CHECK(NextDeadline(100, 95, 10).next == 110);
+    // a little late: no wait, cadence kept
+    CHECK(NextDeadline(100, 104, 10).wait == 100);
+    CHECK(NextDeadline(100, 104, 10).next == 110);
+    // more than one period late (loading, hitch): restart from now instead of rushing
+    CHECK(NextDeadline(100, 125, 10).wait == 125);
+    CHECK(NextDeadline(100, 125, 10).next == 135);
+}

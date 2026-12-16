@@ -11,6 +11,7 @@
 #include <windows.h>
 
 #include <atomic>
+#include <cstdio>
 
 namespace tp::ui {
 namespace {
@@ -54,6 +55,29 @@ void TabDisplay(Settings& s) {
     if (ImGui::SliderFloat("FOV scale", &s.fovScale, kFovScaleMin, kFovScaleMax, "%.2f"))
         MarkChanged();
     ImGui::EndDisabled();
+}
+
+void TabFrameRate(Settings& s) {
+    int hz = render::CurrentMonitorHz();
+    if (ImGui::Checkbox("Fix V-Sync (no 30 fps cap)", &s.fixVSync)) MarkChanged();
+    ImGui::SameLine();
+    ImGui::TextDisabled("(applies at next launch)");
+    ImGui::TextWrapped("With the game's V-Sync option on, TauPatch syncs to the monitor refresh rate "
+                       "(%d Hz) instead of the game's own V-Sync, which holds it at 30 fps.", hz);
+    ImGui::Separator();
+
+    int mode = s.frameLimit == 0 ? 0 : s.frameLimit < 0 ? 1 : 2;
+    char autoLabel[64];
+    snprintf(autoLabel, sizeof(autoLabel), "Monitor refresh rate (%d)", hz);
+    const char* modes[] = {autoLabel, "No limit", "Custom"};
+    if (ImGui::Combo("Frame limit", &mode, modes, 3)) {
+        s.frameLimit = mode == 0 ? 0 : mode == 1 ? -1 : (hz >= kFrameLimitMin ? hz : 60);
+        MarkChanged();
+    }
+    if (mode == 2) {
+        if (ImGui::SliderInt("Max fps", &s.frameLimit, kFrameLimitMin, kFrameLimitMax)) MarkChanged();
+    }
+    ImGui::TextDisabled("High frame rates may show game bugs (physics, animations): report them.");
 }
 
 void TabStatus() {
@@ -109,6 +133,7 @@ void Draw() {
         if (ImGui::BeginTabBar("tabs")) {
             if (ImGui::BeginTabItem("General")) { TabGeneral(s); ImGui::EndTabItem(); }
             if (ImGui::BeginTabItem("Display")) { TabDisplay(s); ImGui::EndTabItem(); }
+            if (ImGui::BeginTabItem("Frame rate")) { TabFrameRate(s); ImGui::EndTabItem(); }
             if (ImGui::BeginTabItem("Status")) { TabStatus(); ImGui::EndTabItem(); }
             if (ImGui::BeginTabItem("About")) { TabAbout(); ImGui::EndTabItem(); }
             ImGui::EndTabBar();

@@ -90,3 +90,32 @@ TEST(Settings, SaveToUnwritablePathReturnsFalse) {
     Settings s;
     CHECK(!SaveSettings(L"Z:\\does\\not\\exist\\TauPatch.ini", s));
 }
+
+TEST(Settings, FrameRateDefaultsAndRoundTrip) {
+    Settings d;
+    CHECK(d.fixVSync);
+    CHECK(d.frameLimit == 0);  // auto: monitor refresh rate
+    auto path = TempFile("framerate.ini");
+    Settings in;
+    in.fixVSync = false;
+    in.frameLimit = 144;
+    CHECK(SaveSettings(path.wstring(), in));
+    Settings out;
+    CHECK(LoadSettings(path.wstring(), out));
+    CHECK(!out.fixVSync);
+    CHECK(out.frameLimit == 144);
+}
+
+TEST(Settings, FrameLimitRange) {
+    auto path = TempFile("framelimit.ini");
+    Settings s;
+    WriteFile(path, "[FrameRate]\nFrameLimit = 5\n");
+    CHECK(LoadSettings(path.wstring(), s));
+    CHECK(s.frameLimit == tp::kFrameLimitMin);
+    WriteFile(path, "[FrameRate]\nFrameLimit = 99999\n");
+    CHECK(LoadSettings(path.wstring(), s));
+    CHECK(s.frameLimit == tp::kFrameLimitMax);
+    WriteFile(path, "[FrameRate]\nFrameLimit = -7\n");
+    CHECK(LoadSettings(path.wstring(), s));
+    CHECK(s.frameLimit == -1);  // any negative: no limit
+}

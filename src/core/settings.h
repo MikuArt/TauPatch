@@ -10,10 +10,15 @@ struct Settings {
     // [Display]
     bool fovEnabled = false;
     float fovScale = 1.0f;        // clamped to [0.5, 2.0]
+    // [FrameRate]
+    bool fixVSync = true;         // game V-Sync caps at 30 fps: replaced by real V-Sync
+    int frameLimit = 0;           // 0 = monitor refresh rate, -1 = none, else fps in range
 };
 
 inline constexpr float kFovScaleMin = 0.5f;
 inline constexpr float kFovScaleMax = 2.0f;
+inline constexpr int kFrameLimitMin = 30;
+inline constexpr int kFrameLimitMax = 1000;
 
 // false if the file is missing/unreadable; `out` keeps its value for bad or missing keys.
 bool LoadSettings(const std::wstring& path, Settings& out);

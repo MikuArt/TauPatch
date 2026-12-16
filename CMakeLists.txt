@@ -38,7 +38,8 @@ add_library(taupatch SHARED
     src/fixes/fov.cpp
     src/fixes/movies.cpp
     src/fixes/intro_logos.cpp
-    src/diag/waits.cpp
+    src/fixes/vsync.cpp
+    src/render/frame_limiter.cpp
     src/version.rc
     src/dinput8.def)
 set_target_properties(taupatch PROPERTIES OUTPUT_NAME dinput8)

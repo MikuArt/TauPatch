@@ -4,7 +4,6 @@
 #include "core/plugins.h"
 #include "core/settings.h"
 #include "fixes/fix.h"
-#include "diag/waits.h"
 #include "render/d3d9_hooks.h"
 #include "version.h"
 
@@ -27,12 +26,13 @@ void Startup() {
         log::Info("TauPatch.ini missing: writing defaults");
         if (!SaveSettings(paths::Ini(), s)) log::Warn("cannot write %ls", paths::Ini().c_str());
     }
-    log::Info("settings: MenuKey=%d SkipIntro=%d NoAttractVideo=%d FOVEnabled=%d FOVScale=%.2f",
-              s.menuKey, s.skipIntro, s.noAttractVideo, s.fovEnabled, s.fovScale);
+    log::Info("settings: MenuKey=%d SkipIntro=%d NoAttractVideo=%d FOVEnabled=%d FOVScale=%.2f "
+              "FixVSync=%d FrameLimit=%d",
+              s.menuKey, s.skipIntro, s.noAttractVideo, s.fovEnabled, s.fovScale, s.fixVSync,
+              s.frameLimit);
 
     fixes::InstallAll();
     render::InstallD3D9Hook();
-    diag::InstallWaitProbe();  // temporary: locating the 30 fps cap
     int plugins = plugins::LoadAll();
     log::Info("startup done (%d plugins)", plugins);
 }

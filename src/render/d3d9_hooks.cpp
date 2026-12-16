@@ -4,7 +4,9 @@
 #include "core/iat.h"
 #include "core/log.h"
 #include "core/settings.h"
-#include "diag/waits.h"
+#include "fixes/logic.h"
+#include "fixes/vsync.h"
+#include "render/frame_limiter.h"
 #include "ui/menu.h"
 
 #include <d3d9.h>
@@ -144,6 +146,24 @@ void RenderMenu(IDirect3DDevice9* device) {
 
 FpsMeter g_fps(10.0);  // render thread only
 std::atomic<float> g_lastFps{0.0f};
+std::atomic<int> g_monitorHz{0};
+
+// Refresh rate of the monitor showing the game window (0 if unknown).
+int MonitorHz(HWND window) {
+    MONITORINFOEXW info{};
+    info.cbSize = sizeof(info);
+    HMONITOR monitor = MonitorFromWindow(window, MONITOR_DEFAULTTOPRIMARY);
+    if (!GetMonitorInfoW(monitor, &info)) return 0;
+    DEVMODEW mode{};
+    mode.dmSize = sizeof(mode);
+    if (!EnumDisplaySettingsW(info.szDevice, ENUM_CURRENT_SETTINGS, &mode)) return 0;
+    return mode.dmDisplayFrequency > 1 ? static_cast<int>(mode.dmDisplayFrequency) : 0;
+}
+
+void UpdateMonitorHz(HWND window) {
+    int hz = MonitorHz(window);
+    if (hz != g_monitorHz.exchange(hz)) log::Info("monitor: %d Hz", hz);
+}
 double g_presentMs = 0;  // time spent in the real Present during the current window
 
 double NowSeconds() {
@@ -165,7 +185,6 @@ void MeasureFrame() {
     log::Info("fps: %.1f average, slowest frame %.1f ms (last 10 s), render thread %lu, %.1f ms/frame in Present",
               r.avgFps, r.worstMs, GetCurrentThreadId(), g_presentMs / (r.frames ? r.frames : 1));
     g_presentMs = 0;
-    diag::ReportWaits();
 }
 
 void LogPresentParams(const char* what, const D3DPRESENT_PARAMETERS* p) {
@@ -181,6 +200,7 @@ HRESULT WINAPI HookPresent(IDirect3DDevice9* self, const RECT* src, const RECT* 
     double before = NowSeconds();
     HRESULT hr = g_presentHook.stdcall<HRESULT>(self, src, dst, wnd, dirty);
     g_presentMs += (NowSeconds() - before) * 1000.0;
+    LimitFrameRate(logic::TargetFps(CurrentSettings(), g_monitorHz, fixes::vsync::Active()));
     MeasureFrame();
     return hr;
 }
@@ -190,6 +210,8 @@ HRESULT WINAPI HookReset(IDirect3DDevice9* self, D3DPRESENT_PARAMETERS* params) 
         std::lock_guard lock(g_imguiMutex);
         if (g_imguiReady) ImGui_ImplDX9_InvalidateDeviceObjects();
     }
+    fixes::vsync::AdjustPresentParams(params);
+    UpdateMonitorHz(g_window);
     LogPresentParams("device Reset", params);
     HRESULT hr = g_resetHook.stdcall<HRESULT>(self, params);
     {
@@ -225,12 +247,14 @@ void HookDevice(IDirect3DDevice9* device, HWND window) {
 HRESULT WINAPI HookCreateDevice(IDirect3D9* self, UINT adapter, D3DDEVTYPE type, HWND focus,
                                 DWORD flags, D3DPRESENT_PARAMETERS* params,
                                 IDirect3DDevice9** out) {
+    fixes::vsync::AdjustPresentParams(params);
     HRESULT hr = g_createDeviceHook.stdcall<HRESULT>(self, adapter, type, focus, flags, params, out);
     log::Info("CreateDevice: hr=0x%08lX", hr);
     LogPresentParams("CreateDevice", params);
     if (SUCCEEDED(hr) && out && *out) {
         HWND window = focus ? focus : (params ? params->hDeviceWindow : nullptr);
         HookDevice(*out, window);
+        UpdateMonitorHz(window);
     }
     return hr;
 }
@@ -253,13 +277,9 @@ IDirect3D9* WINAPI HookDirect3DCreate9(UINT sdk) {
 }
 
 float CurrentFps() { return g_lastFps; }
+int CurrentMonitorHz() { return g_monitorHz; }
 
 void InstallD3D9Hook() {
-    DEVMODEW mode{};
-    mode.dmSize = sizeof(mode);
-    if (EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &mode))
-        log::Info("monitor: %lux%lu at %lu Hz", mode.dmPelsWidth, mode.dmPelsHeight,
-                  mode.dmDisplayFrequency);
     g_origCreate9 = reinterpret_cast<Direct3DCreate9Fn>(
         iat::Patch("d3d9.dll", "Direct3DCreate9", reinterpret_cast<void*>(&HookDirect3DCreate9)));
     g_origSetCursorPos = reinterpret_cast<SetCursorPosFn>(

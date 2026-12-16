@@ -19,4 +19,17 @@ bool ShouldSkipMovie(const char* name, const Settings& s);
 // at the next tick, as it does on its own when the logos were already shown.
 // Checks both instructions first; leaves the code untouched and returns false if they differ.
 bool PatchStartupLogos(uintptr_t fldSite);
+
+// Frame rate TauPatch paces to (0 = no limit). FrameLimit 0 follows the monitor refresh rate,
+// unless real V-Sync already holds the game there.
+int TargetFps(const Settings& s, int monitorHz, bool vsyncActive);
+
+// Frame pacing on a monotonic clock. `deadline` is when the current frame is due.
+// Wait until `wait`; the following frame is due at `next`. A frame more than one period late
+// restarts the cadence from `now` instead of rushing to catch up.
+struct Pacing {
+    int64_t wait;
+    int64_t next;
+};
+Pacing NextDeadline(int64_t deadline, int64_t now, int64_t period);
 }

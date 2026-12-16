@@ -6,4 +6,6 @@ namespace tp::render {
 void InstallD3D9Hook();
 // Average frame rate over the last finished 10 s window (0 until the first).
 float CurrentFps();
+// Refresh rate of the monitor showing the game (0 until the device exists).
+int CurrentMonitorHz();
 }

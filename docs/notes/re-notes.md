@@ -60,3 +60,19 @@ re-checked on the tested build:
   the same place the game goes when the logos were already shown.
 - The "Dead Space 3" title logo (`iMsgUIStartGameLogo`, `0x4FFBDD`) arms no timer and is left alone.
 - Signature: `D9 05 08 42 D4 00 83 C4 14 D9 5F 10 C7 47 28 01 00 00 00` (unique, at `0x51F90C`).
+
+## Frame rate (30 fps cap)
+
+- Measured: with the game's V-Sync on, exactly 30.0 fps on a 280 Hz monitor; off, ~350 fps.
+  CreateDevice is windowed with `PresentationInterval = IMMEDIATE` either way: the cap is the game's
+  own V-Sync, not D3D9's.
+- The main loop (`0x40E0xx`, message pump) calls `0xB35950` each pass and `SleepEx(0)` when it says
+  "no frame due" (~2.5 million times per second, found with a temporary wait probe).
+- `0x5C3B10` applies system.txt: `Window.Hz` → `0xB6C290` (word `[0x132BD78]`), `Window.VSync` →
+  `SetVSync 0xB74DA0` (`mov al,[ebp+8]; mov [0x11B61A0],al`), also called from `0xB72F9C`, `0xB730DC`.
+- Present parameters (`0xB70780`): windowed → interval IMMEDIATE always; fullscreen → depends on the flag.
+- TauPatch (FixVSync): hooks SetVSync, remembers what the game asked and always stores 0; when the
+  game asked for V-Sync, CreateDevice/Reset get `D3DPRESENT_INTERVAL_ONE` (real V-Sync at the
+  monitor rate). Located through its caller in `0x5C3BA0`:
+  `8B 45 F0 50 E8 ?? ?? ?? ?? 83 C4 10 80 7D F0 00 0F 84 ?? ?? ?? ?? 80 7D EC 00` (unique).
+- MarkerPatch's DS2 limiter (`fpsLimiter`) has no direct DS3 counterpart.

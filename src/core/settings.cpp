@@ -62,9 +62,13 @@ bool LoadSettings(const std::wstring& path, Settings& out) {
     ReadBool(ini, "General", "NoAttractVideo", out.noAttractVideo);
     ReadBool(ini, "Display", "FOVEnabled", out.fovEnabled);
     ReadFloat(ini, "Display", "FOVScale", out.fovScale);
+    ReadBool(ini, "FrameRate", "FixVSync", out.fixVSync);
+    ReadInt(ini, "FrameRate", "FrameLimit", out.frameLimit);
 
     if (out.menuKey < 1 || out.menuKey > 254) out.menuKey = Settings{}.menuKey;
     out.fovScale = std::clamp(out.fovScale, kFovScaleMin, kFovScaleMax);
+    if (out.frameLimit < 0) out.frameLimit = -1;
+    else if (out.frameLimit > 0) out.frameLimit = std::clamp(out.frameLimit, kFrameLimitMin, kFrameLimitMax);
     return true;
 }
 
@@ -80,6 +84,8 @@ bool SaveSettings(const std::wstring& path, const Settings& s) {
         ini["General"]["NoAttractVideo"] = s.noAttractVideo ? "1" : "0";
         ini["Display"]["FOVEnabled"] = s.fovEnabled ? "1" : "0";
         ini["Display"]["FOVScale"] = FormatFloat(s.fovScale);
+        ini["FrameRate"]["FixVSync"] = s.fixVSync ? "1" : "0";
+        ini["FrameRate"]["FrameLimit"] = std::to_string(s.frameLimit);
 
         return file.write(ini, true);
     } catch (...) {

@@ -19,6 +19,17 @@ bool ShouldSkipMovie(const char* name, const Settings& s) {
     return false;
 }
 
+int TargetFps(const Settings& s, int monitorHz, bool vsyncActive) {
+    if (s.frameLimit < 0) return 0;
+    if (s.frameLimit > 0) return s.frameLimit;
+    return vsyncActive ? 0 : (monitorHz > 0 ? monitorHz : 0);
+}
+
+Pacing NextDeadline(int64_t deadline, int64_t now, int64_t period) {
+    if (now - deadline > period) deadline = now;
+    return {deadline, deadline + period};
+}
+
 bool PatchStartupLogos(uintptr_t fldSite) {
     auto code = reinterpret_cast<const uint8_t*>(fldSite);
     const uintptr_t sendSite = fldSite - 14;
