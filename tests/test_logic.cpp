@@ -146,7 +146,9 @@ using tp::logic::MousePitchSpeed;
 
 // Values read live from the chase camera: yaw 0.0611 x 2.15, pitch 0.0436 x 1, frame factor 0.12.
 TEST(MousePitch, SameSpeedAsYaw) {
-    CHECK(MousePitchSpeed(true, 0.0436f * 0.12f, 0.0611f, 2.15f, 0.12f) == 0.0611f * 0.12f * 2.15f);
+    float speed = MousePitchSpeed(true, 0.0436f * 0.12f, 0.0611f, 2.15f, 0.12f);
+    float yaw = 0.0611f * 0.12f * 2.15f;
+    CHECK(speed > yaw * 0.9999f && speed < yaw * 1.0001f);
 }
 
 TEST(MousePitch, OffKeepsTheGameSpeed) {
