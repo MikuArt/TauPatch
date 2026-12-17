@@ -40,6 +40,7 @@ add_library(taupatch SHARED
     src/fixes/intro_logos.cpp
     src/fixes/vsync.cpp
     src/fixes/raw_mouse.cpp
+    src/fixes/physics_rate.cpp
     src/render/frame_limiter.cpp
     src/version.rc
     src/dinput8.def)

@@ -141,3 +141,76 @@ TEST(RawMouse, OnlyTheMouseDevice) {
 TEST(RawMouse, OnByDefault) {
     CHECK(Settings{}.rawMouse);
 }
+
+using tp::logic::IsSolverStiffness;
+using tp::logic::ScaledStiffness;
+using tp::logic::SolverTauScale;
+
+namespace {
+bool Near(float a, float b) { return a > b - 1e-4f && a < b + 1e-4f; }
+// The game's solver info as read live: one, tau 0.6, damping 1, friction tau 0.3, then the
+// derived values setTauAndDamping keeps (offsets in floats from the start of hkpSolverInfo).
+void GameSolver(float (&s)[24]) {
+    std::memset(s, 0, sizeof(s));
+    s[0] = 1; s[1] = 0.6f; s[2] = 1; s[3] = 0.3f;
+    for (int i = 0; i < 4; i++) { s[12 + i] = 0.6f; s[16 + i] = 1 / 0.6f; }
+    s[20] = 1 / 0.6f; s[21] = 0.6f; s[22] = 1 / 0.3f; s[23] = 0.3f;
+}
+}
+
+TEST(Physics, ThirtyFpsStepKeepsTheGameStiffness) {
+    CHECK(Near(SolverTauScale(1 / 30.0f), 1));
+}
+
+TEST(Physics, HighFpsStepCorrectsAtTheThirtyFpsSpeed) {
+    CHECK(Near(SolverTauScale(1 / 280.0f), 30 / 280.0f));
+}
+
+TEST(Physics, LowFpsStepIsNeverStiffer) {
+    CHECK(SolverTauScale(1 / 15.0f) == 1);
+}
+
+TEST(Physics, NoStepTimeKeepsTheGameStiffness) {
+    CHECK(SolverTauScale(0) == 1);
+    CHECK(SolverTauScale(-0.01f) == 1);
+}
+
+TEST(Physics, UnscaledMatchesTheGameSolver) {
+    float s[24];
+    GameSolver(s);
+    auto k = ScaledStiffness(0.6f, 0.3f, 1, 1);
+    CHECK(k.tau == s[1] && k.frictionTau == s[3]);
+    CHECK(Near(k.integrateVelocityFactor, s[12]) && Near(k.invIntegrateVelocityFactor, s[16]));
+    CHECK(Near(k.dampDivTau, s[20]) && Near(k.tauDivDamp, s[21]));
+    CHECK(Near(k.dampDivFrictionTau, s[22]) && Near(k.frictionTauDivDamp, s[23]));
+}
+
+TEST(Physics, ScaledKeepsTheDerivedValuesConsistent) {
+    auto k = ScaledStiffness(0.6f, 0.3f, 1, 0.1f);
+    CHECK(Near(k.tau, 0.06f) && Near(k.frictionTau, 0.03f));
+    CHECK(Near(k.integrateVelocityFactor, 0.06f) && Near(k.invIntegrateVelocityFactor, 1 / 0.06f));
+    CHECK(Near(k.dampDivTau, 1 / 0.06f) && Near(k.tauDivDamp, 0.06f));
+    CHECK(Near(k.dampDivFrictionTau, 1 / 0.03f) && Near(k.frictionTauDivDamp, 0.03f));
+}
+
+TEST(Physics, RecognisesTheGameSolver) {
+    float s[24];
+    GameSolver(s);
+    CHECK(IsSolverStiffness(s));
+}
+
+TEST(Physics, RejectsOtherData) {
+    float s[24];
+    GameSolver(s);
+    s[16] = 2;  // inverse factor no longer matches tau
+    CHECK(!IsSolverStiffness(s));
+    GameSolver(s);
+    s[1] = 0;
+    CHECK(!IsSolverStiffness(s));
+    float zero[24] = {};
+    CHECK(!IsSolverStiffness(zero));
+}
+
+TEST(Physics, OnByDefault) {
+    CHECK(Settings{}.fixPhysics);
+}

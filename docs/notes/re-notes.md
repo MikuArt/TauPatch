@@ -93,3 +93,18 @@ re-checked on the tested build:
   remove the camera lag. Only fixing `0074DA6D` left a drift when not aiming.
 - Active device: `[[011D1914]+578]` == 0x12 for the mouse.
 - Method and damping site from DeadSpace3-RawInputMouseFix by slopkhayzo (MIT).
+
+## Physics at high frame rates (ragdolls)
+
+- The game steps the Havok world once per frame with a smoothed frame time:
+  00B4A030 -> 00B48D10 (game wrapper, also moves the player and AI: never skip it) ->
+  008AA3C0 hkpWorld::stepDeltaTime(float) -> 008BEC70 hkpSimulation::integrate.
+- hkpSolverInfo sits at hkpWorld+0x1C0: one 1, tau 0.6, damping 1, frictionTau 0.3,
+  integrateVelocityFactor x4 (+0x30), inverse x4 (+0x40), dampDivTau, tauDivDamp,
+  dampDivFrictionTau, frictionTauDivDamp (+0x50..+0x5C). 4 solver micro steps.
+- Ragdolls flung at 280 fps, weaker at 30 (user). Ruled out live: hard keyframes
+  (hkpKeyFrameUtility::applyHardKeyFrame 008A5A30; caller 005831F9 clamps invDt to 30 through
+  00595850: removing the clamp made dismemberment snaps violent, ragdolls still flung) and
+  per-frame impulses (none seen at deaths). Stepping physics at 60 Hz broke the player and AI.
+- Fix: before each step, tau and frictionTau x min(1, stepTime x 30), derived values recomputed
+  as setTauAndDamping does. Confirmed in game by the user (2026-12-17).

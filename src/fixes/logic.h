@@ -41,4 +41,24 @@ bool IsMouseDevice(uint8_t deviceType);
 // mouse movement and the same at any frame rate. Returns false, leaving x and y alone, when the
 // frame time is not positive.
 bool RawMouseRate(float stickX, float stickY, float frameTime, float& x, float& y);
+
+// Havok solver stiffness. The game steps physics once per frame, and the solver corrects
+// penetration and joint error by tau x error / stepTime: at high frame rates that correction is
+// far stronger than at the 30 fps the game was tuned for, and ragdolls are flung. Scaling tau by
+// stepTime x 30 keeps the correction speed of a 30 fps step. Never above the game's own tau, and
+// unchanged when the step time is not positive.
+float SolverTauScale(float stepTime);
+
+// Solver values that hkpSolverInfo::setTauAndDamping derives from tau and damping.
+struct SolverStiffness {
+    float tau, frictionTau;
+    float integrateVelocityFactor, invIntegrateVelocityFactor;
+    float dampDivTau, tauDivDamp, dampDivFrictionTau, frictionTauDivDamp;
+};
+SolverStiffness ScaledStiffness(float tau, float frictionTau, float damping, float scale);
+
+// Whether `solver` holds a consistent solver stiffness. Floats from the start of hkpSolverInfo:
+// one, tau, damping, frictionTau at 0..3, integrateVelocityFactor x4 at 12, its inverse x4 at 16,
+// then dampDivTau, tauDivDamp, dampDivFrictionTau, frictionTauDivDamp at 20..23.
+bool IsSolverStiffness(const float* solver);
 }

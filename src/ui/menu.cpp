@@ -83,6 +83,9 @@ void TabFrameRate(Settings& s) {
     if (mode == 2) {
         if (ImGui::SliderInt("Max fps", &s.frameLimit, kFrameLimitMin, kFrameLimitMax)) MarkChanged();
     }
+    ImGui::Separator();
+    if (ImGui::Checkbox("Fix physics at high frame rates", &s.fixPhysics)) MarkChanged();
+    ImGui::TextWrapped("Ragdolls and loose bodies behave as at 30 fps instead of being flung.");
     ImGui::TextDisabled("High frame rates may show game bugs (physics, animations): report them.");
 }
 

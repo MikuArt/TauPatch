@@ -15,6 +15,7 @@ struct Settings {
     // [FrameRate]
     bool fixVSync = true;         // game V-Sync caps at 30 fps: replaced by real V-Sync
     int frameLimit = 0;           // 0 = monitor refresh rate, -1 = none, else fps in range
+    bool fixPhysics = true;       // physics solver tuned to the frame rate (ragdolls flung)
 };
 
 inline constexpr float kFovScaleMin = 0.5f;

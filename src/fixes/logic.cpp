@@ -2,9 +2,31 @@
 
 #include "core/mem.h"
 
+#include <algorithm>
 #include <cstring>
 
 namespace tp::logic {
+float SolverTauScale(float stepTime) {
+    if (!(stepTime > 0)) return 1;
+    return std::min(1.0f, stepTime * 30.0f);
+}
+
+SolverStiffness ScaledStiffness(float tau, float frictionTau, float damping, float scale) {
+    float t = tau * scale, f = frictionTau * scale;
+    return {t, f, t / damping, damping / t, damping / t, t / damping, damping / f, f / damping};
+}
+
+bool IsSolverStiffness(const float* s) {
+    auto near = [](float a, float b) { return a > b * 0.999f && a < b * 1.001f; };
+    float tau = s[1], damping = s[2], friction = s[3];
+    if (s[0] != 1 || !(tau > 0 && tau <= 2) || !(damping > 0 && damping <= 10) || !(friction > 0))
+        return false;
+    for (int i = 0; i < 4; i++)
+        if (!near(s[12 + i], tau / damping) || !near(s[16 + i], damping / tau)) return false;
+    return near(s[20], damping / tau) && near(s[21], tau / damping) && near(s[22], damping / friction) &&
+           near(s[23], friction / damping);
+}
+
 float FovScaleFor(const Settings& s, float gameValue) {
     return s.fovEnabled ? s.fovScale : gameValue;
 }
