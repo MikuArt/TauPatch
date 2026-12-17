@@ -1,5 +1,6 @@
 #include "ui/menu.h"
 
+#include "core/exe_patch.h"
 #include "core/log.h"
 #include "core/paths.h"
 #include "core/settings.h"
@@ -12,6 +13,7 @@
 
 #include <atomic>
 #include <cstdio>
+#include <string>
 
 namespace tp::ui {
 namespace {
@@ -38,6 +40,42 @@ void KeyName(int vk, char* out, int size) {
         snprintf(out, static_cast<size_t>(size), "VK %d", vk);
 }
 
+// 4GB patch of the game exe: the one change TauPatch makes to a game file, only on request,
+// after a confirmation, with the original kept as a backup.
+void Section4GB() {
+    static std::string result;
+    static bool resultOk = false;
+    if (exe::RunningLargeAddressAware()) {
+        ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1), "4GB patch: active");
+        ImGui::SameLine();
+        ImGui::TextDisabled("(the game can use 4 GB of memory)");
+    } else {
+        ImGui::Text("4GB patch: not active (the game is limited to 2 GB of memory)");
+        if (ImGui::Button("Apply 4GB patch...")) ImGui::OpenPopup("4GB patch");
+    }
+    if (ImGui::BeginPopupModal("4GB patch", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::TextUnformatted("This changes one flag in the game exe so it can use 4 GB of memory,\n"
+                               "which avoids out-of-memory crashes, mostly with texture mods.\n\n"
+                               "The original exe is kept next to it as a .bak file.\n"
+                               "Steam or the EA app may restore the original when verifying files.\n"
+                               "Takes effect at the next launch.");
+        ImGui::Separator();
+        if (ImGui::Button("Patch the exe")) {
+            auto r = exe::Patch4GB(paths::Exe());
+            resultOk = r.ok;
+            result = r.message;
+            (r.ok ? log::Info : log::Warn)("4GB patch: %s", r.message.c_str());
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+    if (!result.empty())
+        ImGui::TextColored(resultOk ? ImVec4(0.4f, 0.9f, 0.4f, 1) : ImVec4(1.0f, 0.5f, 0.3f, 1), "%s",
+                           result.c_str());
+}
+
 void TabGeneral(Settings& s) {
     char key[64];
     KeyName(s.menuKey, key, sizeof(key));
@@ -47,6 +85,8 @@ void TabGeneral(Settings& s) {
     ImGui::SameLine();
     ImGui::TextDisabled("(applies at next launch)");
     if (ImGui::Checkbox("No idle video in main menu", &s.noAttractVideo)) MarkChanged();
+    ImGui::Separator();
+    Section4GB();
 }
 
 void TabDisplay(Settings& s) {
