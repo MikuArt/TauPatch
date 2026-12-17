@@ -108,3 +108,15 @@ re-checked on the tested build:
   per-frame impulses (none seen at deaths). Stepping physics at 60 Hz broke the player and AI.
 - Fix: before each step, tau and frictionTau x min(1, stepTime x 30), derived values recomputed
   as setTauAndDamping does. Confirmed in game by the user (2026-12-17).
+
+## Extras menu (investigated, not done)
+
+- Extras menu object: vtable 00D49B00. Labels by index from the pointer table at 00EC881C
+  ($UIMenu_Progress, $UIMenu_PreviouslyOnDS, $UIMenu_Credits) through vtable slot 46
+  (004FA250: out+4 = label, out+0 = arg 4). Accept: slot 31 (0052A280, thiscall(index):
+  0 Progress, 1 Previously on Dead Space 0050D7E0, 2 Credits 00520270). Input: slot 8 (event 0xD
+  = MainMenuAccept).
+- Item list source at menu+0x58 (vtable 00D4836C); count from its slot 1 (00C8E9C0, shared
+  getter, [src+0xF0]); the menu resets it to 3 on each open. Forcing the getter to 4 made the
+  game ask the label of index 3, but nothing was shown: the screen layout (data, not code) has
+  three button slots. A fourth entry would need the UI layout data changed.
