@@ -7,12 +7,15 @@
 #include "fixes/fix.h"
 #include "render/anisotropy.h"
 #include "render/d3d9_hooks.h"
+#include "ui/theme.h"
 #include "version.h"
 
 #include <imgui.h>
 #include <windows.h>
 
 #include <atomic>
+#include <cfloat>
+#include <cstdarg>
 #include <cstdio>
 #include <string>
 
@@ -41,17 +44,85 @@ void KeyName(int vk, char* out, int size) {
         snprintf(out, static_cast<size_t>(size), "VK %d", vk);
 }
 
+// --- Building blocks --------------------------------------------------------------------------
+
+float OptionIndent() { return ImGui::GetFrameHeight() + ImGui::GetStyle().ItemInnerSpacing.x; }
+
+// Section title: accent capitals and a thin line under them.
+void Header(const char* title) {
+    ImGui::Dummy(ImVec2(0, ImGui::GetStyle().ItemSpacing.y));
+    ImGui::TextColored(theme::kAccent, "%s", title);
+    ImVec2 p = ImGui::GetCursorScreenPos();
+    float w = ImGui::GetContentRegionAvail().x;
+    ImVec4 line = theme::kAccent;
+    line.w = 0.35f;
+    ImGui::GetWindowDrawList()->AddLine(ImVec2(p.x, p.y - 2), ImVec2(p.x + w, p.y - 2), ImGui::GetColorU32(line));
+    ImGui::Dummy(ImVec2(0, 2));
+}
+
+// Grey explanation under an option, lined up with the option's text.
+void Describe(const char* fmt, ...) {
+    char text[512];
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(text, sizeof(text), fmt, args);
+    va_end(args);
+    ImGui::Indent(OptionIndent());
+    ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDim);
+    ImGui::TextWrapped("%s", text);
+    ImGui::PopStyleColor();
+    ImGui::Unindent(OptionIndent());
+}
+
+void Tip(const char* text) {
+    if (!ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) return;
+    ImGui::BeginTooltip();
+    ImGui::PushTextWrapPos(ImGui::GetFontSize() * 26);
+    ImGui::TextUnformatted(text);
+    ImGui::PopTextWrapPos();
+    ImGui::EndTooltip();
+}
+
+// Small "RESTART" tag after an option that applies at the next launch.
+void RestartTag() {
+    ImGui::SameLine();
+    ImGui::TextColored(theme::kAccentDim, "RESTART");
+    Tip("Applies at the next launch of the game.");
+}
+
+// Checkbox with its grey description and an optional tooltip with the details.
+void Toggle(const char* label, bool* value, const char* description, const char* tip = nullptr,
+            bool restart = false) {
+    if (ImGui::Checkbox(label, value)) MarkChanged();
+    if (tip) Tip(tip);
+    if (restart) RestartTag();
+    Describe("%s", description);
+}
+
+// Label lined up with option text, control on the right: sliders and lists share one column.
+void ControlLabel(const char* label) {
+    float indent = OptionIndent();
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + indent);
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(label);
+    ImGui::SameLine(ImGui::GetContentRegionMax().x * 0.45f);
+    ImGui::SetNextItemWidth(-FLT_MIN);
+}
+
+// --- Pages ------------------------------------------------------------------------------------
+
 // 4GB patch of the game exe: the one change TauPatch makes to a game file, only on request,
 // after a confirmation, with the original kept as a backup.
 void Section4GB() {
     static std::string result;
     static bool resultOk = false;
     if (exe::RunningLargeAddressAware()) {
-        ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1), "4GB patch: active");
-        ImGui::SameLine();
-        ImGui::TextDisabled("(the game can use 4 GB of memory)");
+        ImGui::TextColored(theme::kGood, "4GB patch active");
+        Describe("The game can use 4 GB of memory.");
     } else {
-        ImGui::Text("4GB patch: not active (the game is limited to 2 GB of memory)");
+        ImGui::TextUnformatted("4GB patch not active");
+        Describe("The game is limited to 2 GB of memory, which can crash with texture mods.");
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + OptionIndent());
         if (ImGui::Button("Apply 4GB patch...")) ImGui::OpenPopup("4GB patch");
     }
     if (ImGui::BeginPopupModal("4GB patch", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
@@ -72,129 +143,189 @@ void Section4GB() {
         if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
         ImGui::EndPopup();
     }
-    if (!result.empty())
-        ImGui::TextColored(resultOk ? ImVec4(0.4f, 0.9f, 0.4f, 1) : ImVec4(1.0f, 0.5f, 0.3f, 1), "%s",
-                           result.c_str());
+    if (!result.empty()) ImGui::TextColored(resultOk ? theme::kGood : theme::kWarn, "%s", result.c_str());
 }
 
-void TabGeneral(Settings& s) {
-    char key[64];
-    KeyName(s.menuKey, key, sizeof(key));
-    ImGui::Text("Menu key: %s (MenuKey = %d in TauPatch.ini)", key, s.menuKey);
-    ImGui::Separator();
-    if (ImGui::Checkbox("Skip intro logos", &s.skipIntro)) MarkChanged();
-    ImGui::SameLine();
-    ImGui::TextDisabled("(applies at next launch)");
-    if (ImGui::Checkbox("No idle video in main menu", &s.noAttractVideo)) MarkChanged();
-    if (ImGui::Checkbox("Show TauPatch version in main menu", &s.showVersion)) MarkChanged();
-    ImGui::Separator();
-    Section4GB();
-}
-
-void TabDisplay(Settings& s) {
-    if (ImGui::Checkbox("FOV override", &s.fovEnabled)) MarkChanged();
+void PageDisplay(Settings& s) {
+    Header("CAMERA");
+    Toggle("Field of view", &s.fovEnabled, "Wider or narrower view than the game's.");
     ImGui::BeginDisabled(!s.fovEnabled);
-    if (ImGui::SliderFloat("FOV scale", &s.fovScale, kFovScaleMin, kFovScaleMax, "%.2f"))
-        MarkChanged();
+    ControlLabel("Scale");
+    if (ImGui::SliderFloat("##fov", &s.fovScale, kFovScaleMin, kFovScaleMax, "%.2fx")) MarkChanged();
     ImGui::EndDisabled();
-    ImGui::Separator();
+    Toggle("Disable camera shake", &s.noCameraShake, "No screen shake from stomps, hits taken or blasts.",
+           "Changes how the game feels, so it is off by default.");
 
-    if (ImGui::Checkbox("Subtitles follow screen size", &s.subtitleFollowScreen)) MarkChanged();
+    Header("SUBTITLES");
     int height = render::CurrentScreenHeight();
-    ImGui::TextWrapped("The game sizes subtitles for a 720p screen. With this on they grow with your "
-                       "screen (%d pixels high: x%.2f).", height, height > 720 ? height / 720.0f : 1.0f);
-    if (ImGui::SliderFloat("Subtitle size", &s.subtitleScale, kSubtitleScaleMin, kSubtitleScaleMax, "%.2fx"))
+    char follow[96];
+    snprintf(follow, sizeof(follow), "Grow with the screen: %d pixels high, x%.2f.", height,
+             height > 720 ? height / 720.0f : 1.0f);
+    Toggle("Follow screen size", &s.subtitleFollowScreen, follow,
+           "The game sizes subtitles for a 720p screen, so they are small at higher resolutions.");
+    ControlLabel("Size");
+    if (ImGui::SliderFloat("##subs", &s.subtitleScale, kSubtitleScaleMin, kSubtitleScaleMax, "%.2fx"))
         MarkChanged();
-    ImGui::TextWrapped("Applies to the next subtitle line. 1.00x keeps the size above.");
-    ImGui::Separator();
+    Tip("On top of the size above. Applies from the next subtitle line.");
 
+    Header("TEXTURES");
     static const char* kLevels[] = {"Off", "2x", "4x", "8x", "16x"};
     int index = s.anisotropy >= 16 ? 4 : s.anisotropy >= 8 ? 3 : s.anisotropy >= 4 ? 2 : s.anisotropy >= 2 ? 1 : 0;
-    if (ImGui::Combo("Anisotropic filtering", &index, kLevels, IM_ARRAYSIZE(kLevels))) {
+    ControlLabel("Anisotropic filtering");
+    if (ImGui::Combo("##aniso", &index, kLevels, IM_ARRAYSIZE(kLevels))) {
         s.anisotropy = index ? 1 << index : 0;
         MarkChanged();
     }
-    ImGui::TextWrapped("Sharper textures on floors and walls seen at an angle. Little cost on a modern card.");
+    Tip("Off leaves the game's own setting.");
+    Describe("Sharper floors and walls seen at an angle. Little cost on a modern card.");
     if (s.anisotropy && !render::anisotropy::ActiveLevel())
-        ImGui::TextDisabled("Not active: the graphics card does not report anisotropic filtering.");
-    ImGui::Separator();
-
-    if (ImGui::Checkbox("Disable camera shake", &s.noCameraShake)) MarkChanged();
-    ImGui::TextWrapped("No screen shake from stomps, hits taken or blasts. Changes how the game feels, "
-                       "so it is off by default.");
+        ImGui::TextColored(theme::kWarn, "Not active: the graphics card does not report it.");
 }
 
-void TabMouse(Settings& s) {
-    if (ImGui::Checkbox("Raw mouse input", &s.rawMouse)) MarkChanged();
-    ImGui::TextWrapped("Mouse turns the camera 1:1: no smoothing, no acceleration, no camera lag. "
-                       "Uses the in-game mouse sensitivity. A controller is not affected.");
-    if (ImGui::Checkbox("Same speed up/down as sideways", &s.mouseEqualAxes)) MarkChanged();
-    ImGui::TextWrapped("The game turns the camera 3x slower up and down than sideways with the mouse. "
-                       "A controller is not affected.");
+void PageControls(Settings& s) {
+    Header("MOUSE");
+    Toggle("Raw mouse input", &s.rawMouse, "The camera follows the mouse 1:1, at any frame rate.",
+           "No smoothing, no acceleration, no camera lag. Uses the in-game mouse sensitivity. "
+           "A controller is not affected.");
+    Toggle("Same speed up/down as sideways", &s.mouseEqualAxes,
+           "The game turns the camera 3x slower up and down with the mouse.", "A controller is not affected.");
 }
 
-void TabFrameRate(Settings& s) {
+void PagePerformance(Settings& s) {
     int hz = render::CurrentMonitorHz();
-    if (ImGui::Checkbox("Fix V-Sync (no 30 fps cap)", &s.fixVSync)) MarkChanged();
-    ImGui::SameLine();
-    ImGui::TextDisabled("(applies at next launch)");
-    ImGui::TextWrapped("With the game's V-Sync option on, TauPatch syncs to the monitor refresh rate "
-                       "(%d Hz) instead of the game's own V-Sync, which holds it at 30 fps.", hz);
-    ImGui::Separator();
+    Header("SYNC");
+    char vsync[160];
+    snprintf(vsync, sizeof(vsync), "With the game's V-Sync on, syncs to your monitor (%d Hz) instead of 30 fps.", hz);
+    Toggle("Fix V-Sync", &s.fixVSync, vsync, "The game's own V-Sync holds it at 30 fps.", true);
 
     int mode = s.frameLimit == 0 ? 0 : s.frameLimit < 0 ? 1 : 2;
     char autoLabel[64];
     snprintf(autoLabel, sizeof(autoLabel), "Monitor refresh rate (%d)", hz);
     const char* modes[] = {autoLabel, "No limit", "Custom"};
-    if (ImGui::Combo("Frame limit", &mode, modes, 3)) {
+    ControlLabel("Frame limit");
+    if (ImGui::Combo("##limit", &mode, modes, 3)) {
         s.frameLimit = mode == 0 ? 0 : mode == 1 ? -1 : (hz >= kFrameLimitMin ? hz : 60);
         MarkChanged();
     }
     if (mode == 2) {
-        if (ImGui::SliderInt("Max fps", &s.frameLimit, kFrameLimitMin, kFrameLimitMax)) MarkChanged();
+        ControlLabel("Max fps");
+        if (ImGui::SliderInt("##maxfps", &s.frameLimit, kFrameLimitMin, kFrameLimitMax)) MarkChanged();
     }
-    ImGui::Separator();
-    if (ImGui::Checkbox("Fix physics at high frame rates", &s.fixPhysics)) MarkChanged();
-    ImGui::TextWrapped("Ragdolls and loose bodies behave as at 30 fps instead of being flung.");
-    ImGui::TextDisabled("High frame rates may show game bugs (physics, animations): report them.");
+
+    Header("HIGH FRAME RATES");
+    Toggle("Precise frame time", &s.preciseFrameTime, "Removes small stutters when looking around.",
+           "The game counts frame time in whole milliseconds, so at high frame rates the world moves "
+           "in uneven steps. This uses a precise timer instead.");
+    Toggle("Fix physics", &s.fixPhysics, "Ragdolls and loose bodies behave as at 30 fps instead of being flung.");
+    ImGui::Dummy(ImVec2(0, 4));
+    ImGui::TextColored(theme::kTextDim, "High frame rates may show other game bugs: please report them.");
 }
 
-void TabStatus() {
-    float fps = render::CurrentFps();
-    if (fps > 0) ImGui::Text("Frame rate: %.0f fps (average of the last 10 s)", fps);
-    else ImGui::TextDisabled("Frame rate: measuring...");
-    ImGui::Separator();
+void PageGame(Settings& s) {
+    Header("STARTUP");
+    Toggle("Skip intro logos", &s.skipIntro, "Straight to the main menu.", nullptr, true);
+    Toggle("No idle video in main menu", &s.noAttractVideo, "The menu stays put when left alone.");
+    Toggle("Show TauPatch version in main menu", &s.showVersion, "Bottom right of the main menu.");
+
+    Header("MENU KEY");
+    char key[64];
+    KeyName(s.menuKey, key, sizeof(key));
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + OptionIndent());
+    ImGui::TextUnformatted(key);
+    Describe("Opens and closes this menu. Change it with MenuKey = %d in TauPatch.ini.", s.menuKey);
+
+    Header("MEMORY");
+    Section4GB();
+}
+
+void PageStatus() {
+    Header("FIXES");
     if (fixes::All().empty()) {
         ImGui::TextDisabled("No fixes registered.");
         return;
     }
-    if (ImGui::BeginTable("fixes", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders)) {
-        ImGui::TableSetupColumn("Fix");
-        ImGui::TableSetupColumn("State");
-        ImGui::TableSetupColumn("Detail");
+    if (ImGui::BeginTable("fixes", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH)) {
+        ImGui::TableSetupColumn("Fix", ImGuiTableColumnFlags_WidthStretch, 1.2f);
+        ImGui::TableSetupColumn("State", ImGuiTableColumnFlags_WidthStretch, 0.6f);
+        ImGui::TableSetupColumn("Detail", ImGuiTableColumnFlags_WidthStretch, 1.6f);
         ImGui::TableHeadersRow();
         for (const auto& f : fixes::All()) {
             ImGui::TableNextRow();
             ImGui::TableNextColumn();
             ImGui::TextUnformatted(f.name);
             ImGui::TableNextColumn();
-            ImVec4 color = f.state == fixes::State::Active     ? ImVec4(0.4f, 0.9f, 0.4f, 1)
-                           : f.state == fixes::State::Disabled ? ImVec4(0.7f, 0.7f, 0.7f, 1)
-                                                               : ImVec4(1.0f, 0.5f, 0.3f, 1);
+            ImVec4 color = f.state == fixes::State::Active     ? theme::kGood
+                           : f.state == fixes::State::Disabled ? theme::kTextDim
+                                                               : theme::kWarn;
             ImGui::TextColored(color, "%s", fixes::StateName(f.state));
             ImGui::TableNextColumn();
-            ImGui::TextUnformatted(f.detail.c_str());
+            ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDim);
+            ImGui::TextWrapped("%s", f.detail.c_str());
+            ImGui::PopStyleColor();
         }
         ImGui::EndTable();
     }
-    ImGui::TextDisabled("A fix enabled in the menu after launch becomes active at next launch.");
+    ImGui::TextColored(theme::kTextDim, "A fix enabled after launch becomes active at the next launch.");
 }
 
-void TabAbout() {
-    ImGui::Text("TauPatch %s - community patch for Dead Space 3", TAUPATCH_VERSION_STRING);
-    ImGui::Text("License: GPL-2.0");
+void PageAbout() {
+    Header("TAUPATCH");
+    ImGui::Text("Version %s", TAUPATCH_VERSION_STRING);
+    ImGui::TextColored(theme::kTextDim, "Community patch for Dead Space 3. License: GPL-2.0.");
+    Header("CREDITS");
+    ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDim);
+    ImGui::TextWrapped("MarkerPatch by Wemino (Dead Space 2)");
+    ImGui::TextWrapped("BrethrenPatch by RichardHafer (intro logo skip)");
+    ImGui::TextWrapped("DeadSpace3-RawInputMouseFix by slopkhayzo (raw mouse)");
+    ImGui::TextWrapped("safetyhook, Dear ImGui, mINI");
+    ImGui::PopStyleColor();
+}
+
+// --- Window -----------------------------------------------------------------------------------
+
+enum class Page { Display, Controls, Performance, Game, Status, About };
+
+struct PageEntry {
+    const char* name;
+    Page page;
+};
+constexpr PageEntry kPages[] = {{"Display", Page::Display},         {"Controls", Page::Controls},
+                                {"Performance", Page::Performance}, {"Game", Page::Game},
+                                {"Status", Page::Status},           {"About", Page::About}};
+
+Page g_page = Page::Display;
+
+void Sidebar() {
+    float h = ImGui::GetFrameHeight() * 1.2f;
+    for (const auto& e : kPages) {
+        bool selected = g_page == e.page;
+        ImVec2 at = ImGui::GetCursorScreenPos();
+        ImGui::PushStyleColor(ImGuiCol_Text, selected ? theme::kText : theme::kTextDim);
+        if (ImGui::Selectable(e.name, selected, 0, ImVec2(0, h))) g_page = e.page;
+        ImGui::PopStyleColor();
+        if (selected)  // accent bar on the left of the selected page
+            ImGui::GetWindowDrawList()->AddRectFilled(at, ImVec2(at.x + 3, at.y + h), ImGui::GetColorU32(theme::kAccent));
+    }
+}
+
+void Footer() {
+    int active = 0;
+    for (const auto& f : fixes::All())
+        if (f.state == fixes::State::Active) active++;
+    float fps = render::CurrentFps();
+    const char* saved = g_dirty ? "saving..." : "settings saved";
+    char line[160];
+    if (fps > 0) snprintf(line, sizeof(line), "%d fixes active   |   %.0f fps   |   %s", active, fps, saved);
+    else snprintf(line, sizeof(line), "%d fixes active   |   %s", active, saved);
+
+    char key[64], close[96];
+    KeyName(CurrentSettings().menuKey, key, sizeof(key));
+    snprintf(close, sizeof(close), "%s: close", key);
+
     ImGui::Separator();
-    ImGui::TextWrapped("Credits: MarkerPatch by Wemino (Dead Space 2), BrethrenPatch by RichardHafer (intro logo skip), DeadSpace3-RawInputMouseFix by slopkhayzo (raw mouse), safetyhook, Dear ImGui, mINI.");
+    ImGui::TextColored(theme::kTextDim, "%s", line);
+    ImGui::SameLine(ImGui::GetContentRegionMax().x - ImGui::CalcTextSize(close).x);
+    ImGui::TextColored(theme::kTextDim, "%s", close);
 }
 }
 
@@ -224,18 +355,34 @@ void DrawWatermark() {
 
 void Draw() {
     auto& s = CurrentSettings();
-    ImGui::SetNextWindowSize(ImVec2(560, 360), ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowPos(ImVec2(80, 80), ImGuiCond_FirstUseEver);
-    if (ImGui::Begin("TauPatch " TAUPATCH_VERSION_STRING, nullptr, ImGuiWindowFlags_NoCollapse)) {
-        if (ImGui::BeginTabBar("tabs")) {
-            if (ImGui::BeginTabItem("General")) { TabGeneral(s); ImGui::EndTabItem(); }
-            if (ImGui::BeginTabItem("Display")) { TabDisplay(s); ImGui::EndTabItem(); }
-            if (ImGui::BeginTabItem("Mouse")) { TabMouse(s); ImGui::EndTabItem(); }
-            if (ImGui::BeginTabItem("Frame rate")) { TabFrameRate(s); ImGui::EndTabItem(); }
-            if (ImGui::BeginTabItem("Status")) { TabStatus(); ImGui::EndTabItem(); }
-            if (ImGui::BeginTabItem("About")) { TabAbout(); ImGui::EndTabItem(); }
-            ImGui::EndTabBar();
+    float em = ImGui::GetFontSize();
+    ImGui::SetNextWindowSize(ImVec2(em * 46, em * 30), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowPos(ImVec2(em * 5, em * 5), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSizeConstraints(ImVec2(em * 36, em * 22), ImVec2(FLT_MAX, FLT_MAX));
+    if (ImGui::Begin("TAUPATCH  " TAUPATCH_VERSION_STRING, nullptr, ImGuiWindowFlags_NoCollapse)) {
+        float footer = ImGui::GetFrameHeightWithSpacing() + ImGui::GetStyle().ItemSpacing.y;
+        if (ImGui::BeginChild("nav", ImVec2(em * 9, -footer))) Sidebar();
+        ImGui::EndChild();
+        ImGui::SameLine();
+        {  // thin vertical line between the list and the page
+            ImVec2 p = ImGui::GetCursorScreenPos();
+            float h = ImGui::GetContentRegionAvail().y - footer;
+            ImGui::GetWindowDrawList()->AddLine(p, ImVec2(p.x, p.y + h), ImGui::GetColorU32(ImGuiCol_Separator));
+            ImGui::Dummy(ImVec2(1, 0));
+            ImGui::SameLine();
         }
+        if (ImGui::BeginChild("page", ImVec2(0, -footer), ImGuiChildFlags_AlwaysUseWindowPadding)) {
+            switch (g_page) {
+                case Page::Display: PageDisplay(s); break;
+                case Page::Controls: PageControls(s); break;
+                case Page::Performance: PagePerformance(s); break;
+                case Page::Game: PageGame(s); break;
+                case Page::Status: PageStatus(); break;
+                case Page::About: PageAbout(); break;
+            }
+        }
+        ImGui::EndChild();
+        Footer();
     }
     ImGui::End();
 }

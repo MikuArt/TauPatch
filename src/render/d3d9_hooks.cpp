@@ -10,6 +10,7 @@
 #include "render/anisotropy.h"
 #include "render/frame_limiter.h"
 #include "ui/menu.h"
+#include "ui/theme.h"
 
 #include <d3d9.h>
 #include <imgui.h>
@@ -105,9 +106,7 @@ void InitImGui(IDirect3DDevice9* device) {
     GetClientRect(g_window, &rc);
     float scale = rc.bottom > 0 ? static_cast<float>(rc.bottom) / 1080.0f : 1.0f;
     if (scale < 1.0f) scale = 1.0f;
-    ImGui::StyleColorsDark();
-    ImGui::GetStyle().ScaleAllSizes(scale);
-    ImGui::GetStyle().FontScaleMain = scale;
+    ui::theme::Apply(scale);
     ImGui_ImplWin32_Init(g_window);
     ImGui_ImplDX9_Init(device);
     g_imguiReady = true;
