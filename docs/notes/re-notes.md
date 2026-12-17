@@ -132,3 +132,26 @@ re-checked on the tested build:
   The text scale is at element+0x20 (0.64 in the shipped data). Element right after the copy: esi at 0x5B3FAC.
 - Confirmed live: scaling element+0x20 right after the copy in 0x5B3E60 (return 0x5B3F04) makes the line bigger. Lines go through 0x5B4BB0 (arg 2 = channel name, "titles" or "subtitles").
 - A MemoryAccessMonitor on a heap element crashed the game once: do not watch heap memory that the game frees.
+
+## Automatic fire rate (checked, no fix needed, 2026-12-17)
+
+- 0x455F20 sends iMsgSPShotFired once per player shot. Measured live with an automatic weapon:
+  at ~280 fps a shot every 100-104 ms; with the 30 fps limit every 100 or 133 ms (3 or 4 frames).
+  The rate holds at high frame rates; at 30 fps it is a bit slower because shots wait for a frame.
+
+## Bodies and limbs (checked, no fix needed, 2026-12-17)
+
+- No global corpse/limb limit found in the exe: "Corpses", "Dismembered Parts" etc. (table 0xED29A8) are
+  entity group names; limits like m_maxDismemberedLimbs (2) are per enemy type data.
+- In game (user, 5+ kills with dismemberment, wait, leave and come back): bodies, limbs and blood all stay.
+
+## Camera shake
+
+- Stomp and melee hits taken all run through one method: 0x72E330, slot 2 of the shake camera
+  modifier vtable 0xDA22E0 (aligned-stack prologue, `this` in ecx, frame time at [ebx+8]).
+- Fields seen live: +0x20 velocity (100), +0x24 amplitude, +0x28 noise (0.2), +0x2C duration (0.2),
+  +0x30 a random unit direction, +0x84 blend 0..1, +0x80 current intensity (decays by
+  dt/duration*amplitude). The random offset written to the camera is scaled by +0x80.
+- Confirmed live: writing 0 to +0x80 on entry removes the shake completely (user: "Plus du tout").
+- Not it: 0x630330 (player m_fShakeModifier getter, +0x5CC) and the readers of the
+  CMD_SetCameraShake* fields (+0x294..) never ran during these shakes.

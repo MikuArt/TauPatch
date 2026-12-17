@@ -144,3 +144,14 @@ TEST(Settings, SubtitleScaleClamped) {
     CHECK(LoadSettings(path.wstring(), s));
     CHECK(s.subtitleScale == tp::kSubtitleScaleMin);
 }
+
+TEST(Settings, CameraShakeKeptByDefaultAndSaved) {
+    CHECK(Settings{}.noCameraShake == false);  // changes how the game feels: off by default
+    auto path = TempFile("shake.ini");
+    Settings in;
+    in.noCameraShake = true;
+    CHECK(SaveSettings(path.wstring(), in));
+    Settings out;
+    CHECK(LoadSettings(path.wstring(), out));
+    CHECK(out.noCameraShake == true);
+}

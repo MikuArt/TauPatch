@@ -45,6 +45,7 @@ add_library(taupatch SHARED
     src/fixes/physics_rate.cpp
     src/fixes/main_menu.cpp
     src/fixes/subtitles.cpp
+    src/fixes/camera_shake.cpp
     src/render/frame_limiter.cpp
     src/version.rc
     src/dinput8.def)

@@ -117,6 +117,11 @@ void TabDisplay(Settings& s) {
     ImGui::TextWrapped("Sharper textures on floors and walls seen at an angle. Little cost on a modern card.");
     if (s.anisotropy && !render::anisotropy::ActiveLevel())
         ImGui::TextDisabled("Not active: the graphics card does not report anisotropic filtering.");
+    ImGui::Separator();
+
+    if (ImGui::Checkbox("Disable camera shake", &s.noCameraShake)) MarkChanged();
+    ImGui::TextWrapped("No screen shake from stomps, hits taken or blasts. Changes how the game feels, "
+                       "so it is off by default.");
 }
 
 void TabMouse(Settings& s) {

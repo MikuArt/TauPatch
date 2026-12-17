@@ -14,6 +14,7 @@ struct Settings {
     bool subtitleFollowScreen = true;  // subtitles grow with the screen height (game size = 720p)
     float subtitleScale = 1.0f;   // subtitle text size on top of that; clamped to [0.5, 3.0]
     int anisotropy = 16;          // forced anisotropic filtering: 0 (off), 2, 4, 8 or 16
+    bool noCameraShake = false;   // player preference: no screen shake from hits, stomps, blasts
     // [Mouse]
     bool rawMouse = true;         // no smoothing, acceleration or camera lag with the mouse
     // [FrameRate]

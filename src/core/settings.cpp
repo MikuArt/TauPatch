@@ -66,6 +66,7 @@ bool LoadSettings(const std::wstring& path, Settings& out) {
     ReadInt(ini, "Display", "Anisotropy", out.anisotropy);
     ReadBool(ini, "Display", "SubtitleFollowScreen", out.subtitleFollowScreen);
     ReadFloat(ini, "Display", "SubtitleScale", out.subtitleScale);
+    ReadBool(ini, "Display", "NoCameraShake", out.noCameraShake);
     ReadBool(ini, "Mouse", "RawInput", out.rawMouse);
     ReadBool(ini, "FrameRate", "FixVSync", out.fixVSync);
     ReadInt(ini, "FrameRate", "FrameLimit", out.frameLimit);
@@ -100,6 +101,7 @@ bool SaveSettings(const std::wstring& path, const Settings& s) {
         ini["Display"]["Anisotropy"] = std::to_string(s.anisotropy);
         ini["Display"]["SubtitleFollowScreen"] = s.subtitleFollowScreen ? "1" : "0";
         ini["Display"]["SubtitleScale"] = FormatFloat(s.subtitleScale);
+        ini["Display"]["NoCameraShake"] = s.noCameraShake ? "1" : "0";
         ini["Mouse"]["RawInput"] = s.rawMouse ? "1" : "0";
         ini["FrameRate"]["FixVSync"] = s.fixVSync ? "1" : "0";
         ini["FrameRate"]["FrameLimit"] = std::to_string(s.frameLimit);
