@@ -55,6 +55,13 @@ float MousePitchSpeed(bool equal, float gamePitch, float yawBase, float yawSensi
 // unchanged when the step time is not positive.
 float SolverTauScale(float stepTime);
 
+// Game frame time. The game measures each frame with timeGetTime, in whole milliseconds: at
+// 280 fps a 3.57 ms frame counts as 3 or 4 ms (once 1 ms for 2.5 ms), so the world advances in
+// uneven steps and looking around micro-stutters. With `precise` the game's own high-resolution
+// measure of the same frame is used instead. The game's value is kept when it is 0 (paused) or
+// when the precise one is not a plausible frame time (0 to 0.1 s, e.g. after a hitch).
+float FrameTime(bool precise, float gameTime, float preciseTime);
+
 // Solver values that hkpSolverInfo::setTauAndDamping derives from tau and damping.
 struct SolverStiffness {
     float tau, frictionTau;

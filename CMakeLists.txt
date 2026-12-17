@@ -37,6 +37,7 @@ add_library(taupatch SHARED
     src/render/d3d9_hooks.cpp
     src/render/anisotropy.cpp
     src/ui/menu.cpp
+    src/ui/theme.cpp
     src/fixes/fov.cpp
     src/fixes/movies.cpp
     src/fixes/intro_logos.cpp
@@ -46,6 +47,7 @@ add_library(taupatch SHARED
     src/fixes/main_menu.cpp
     src/fixes/subtitles.cpp
     src/fixes/camera_shake.cpp
+    src/fixes/frame_time.cpp
     src/render/frame_limiter.cpp
     src/version.rc
     src/dinput8.def)

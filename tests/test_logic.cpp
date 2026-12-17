@@ -237,6 +237,29 @@ TEST(Physics, OnByDefault) {
     CHECK(Settings{}.fixPhysics);
 }
 
+using tp::logic::FrameTime;
+
+// Values read live at ~280 fps: the game had 1 ms where the frame took 2.5 ms.
+TEST(FrameTime, PreciseTimeReplacesWholeMilliseconds) {
+    CHECK(FrameTime(true, 0.001f, 0.0025f) == 0.0025f);
+    CHECK(FrameTime(true, 0.004f, 0.00357f) == 0.00357f);
+}
+
+TEST(FrameTime, OffKeepsTheGameTime) {
+    CHECK(FrameTime(false, 0.004f, 0.00357f) == 0.004f);
+}
+
+TEST(FrameTime, PausedOrOddValuesKeepTheGameTime) {
+    CHECK(FrameTime(true, 0.0f, 0.00357f) == 0.0f);    // game paused this frame
+    CHECK(FrameTime(true, 0.004f, 0.0f) == 0.004f);
+    CHECK(FrameTime(true, 0.004f, -0.001f) == 0.004f);
+    CHECK(FrameTime(true, 0.1f, 0.5f) == 0.1f);        // hitch: the game's own clamp stays
+}
+
+TEST(FrameTime, OnByDefault) {
+    CHECK(Settings{}.preciseFrameTime);
+}
+
 using tp::logic::WatermarkVisible;
 
 TEST(Watermark, ShownWhileTheMainMenuRuns) {

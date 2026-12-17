@@ -83,6 +83,11 @@ float MousePitchSpeed(bool equal, float gamePitch, float yawBase, float yawSensi
     return yawBase * frameFactor * yawSensitivity;
 }
 
+float FrameTime(bool precise, float gameTime, float preciseTime) {
+    if (!precise || !(gameTime > 0) || !(preciseTime > 0 && preciseTime < 0.1f)) return gameTime;
+    return preciseTime;
+}
+
 Pacing NextDeadline(int64_t deadline, int64_t now, int64_t period) {
     if (now - deadline > period) deadline = now;
     return {deadline, deadline + period};

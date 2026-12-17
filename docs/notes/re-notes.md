@@ -160,3 +160,14 @@ re-checked on the tested build:
 - Confirmed live: writing 0 to +0x80 on entry removes the shake completely (user: "Plus du tout").
 - Not it: 0x630330 (player m_fShakeModifier getter, +0x5CC) and the readers of the
   CMD_SetCameraShake* fields (+0x294..) never ran during these shakes.
+
+## Frame time (micro-stutter)
+
+- Frame tick `00A99920` (thiscall, 1 arg, ret 4) measures the frame with QueryPerformanceCounter
+  into [012A9A48] (seconds, float) and with timeGetTime (`00AC0840`, whole ms). The game uses the
+  ms one: [012A9B08], copied to [012A9AA8] (the chase camera reads it). Flag [010CFF48] = 0 here.
+- Measured live at ~280 fps over 40 frames: game 1/2/3/4/5 ms, real 2.2 to 5.1 ms (mean 3.6),
+  about 10% error per frame, worst 1 ms for 2.5 ms.
+- Fix: after the tick, the precise value replaces both (unless the game's is 0 or the precise one
+  is outside 0..0.1 s). Confirmed live (user: "plus fluide"), ~279 fps steady.
+- Possible further step if still uneven: hand the game the present-to-present interval instead.
