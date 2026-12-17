@@ -72,18 +72,26 @@ def background():
 
 
 def emblem(img):
-    """Faint tau inside two rings, top right of the title."""
-    cx, cy, r = S(1500), S(330), S(190)
+    """Geometric tau mark in a hexagon frame, top right of the title."""
+    cx, cy = S(1500), S(330)
+
+    def hexagon(r):
+        return [(cx + r * math.cos(math.radians(a)), cy + r * math.sin(math.radians(a))) for a in range(-90, 270, 60)]
+
     def paint(d):
-        d.ellipse((cx - r, cy - r, cx + r, cy + r), outline=ACCENT + (90,), width=S(3))
-        r2 = r - S(22)
-        for a in range(0, 360, 6):  # dashed inner ring
-            a0, a1 = math.radians(a), math.radians(a + 3)
-            d.line((cx + r2 * math.cos(a0), cy + r2 * math.sin(a0), cx + r2 * math.cos(a1), cy + r2 * math.sin(a1)),
-                   fill=ACCENT + (70,), width=S(2))
-        f = font("segoeuil.ttf", 230)
-        d.text((cx, cy - S(14)), "\u03c4", font=f, fill=ACCENT + (150,), anchor="mm")
-    blur, sharp = glow_layer(img.size, paint, 14)
+        outer, inner = hexagon(S(185)), hexagon(S(160))
+        d.polygon(outer, outline=ACCENT + (170,), width=S(3))
+        d.polygon(inner, outline=ACCENT + (45,), width=S(1))
+        for x, y in outer:  # small squares on the corners
+            d.rectangle((x - S(5), y - S(5), x + S(5), y + S(5)), fill=ACCENT + (220,))
+        # tau built from straight bars: top bar, stem, short foot to the right
+        t = S(24)
+        top, bottom = cy - S(70), cy + S(78)
+        d.rectangle((cx - S(88), top, cx + S(88), top + t), fill=ACCENT + (255,))
+        d.rectangle((cx - S(16) - t // 2, top + t, cx - S(16) + t // 2, bottom), fill=ACCENT + (255,))
+        d.polygon([(cx - S(16) - t // 2, bottom), (cx - S(16) + t // 2, bottom - t), (cx + S(34), bottom - t),
+                   (cx + S(34), bottom)], fill=ACCENT + (255,))
+    blur, sharp = glow_layer(img.size, paint, 16)
     img.alpha_composite(blur)
     img.alpha_composite(sharp)
 
