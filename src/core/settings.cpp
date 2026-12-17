@@ -60,6 +60,7 @@ bool LoadSettings(const std::wstring& path, Settings& out) {
     ReadInt(ini, "General", "MenuKey", out.menuKey);
     ReadBool(ini, "General", "SkipIntro", out.skipIntro);
     ReadBool(ini, "General", "NoAttractVideo", out.noAttractVideo);
+    ReadBool(ini, "General", "ShowVersion", out.showVersion);
     ReadBool(ini, "Display", "FOVEnabled", out.fovEnabled);
     ReadFloat(ini, "Display", "FOVScale", out.fovScale);
     ReadBool(ini, "Mouse", "RawInput", out.rawMouse);
@@ -84,6 +85,7 @@ bool SaveSettings(const std::wstring& path, const Settings& s) {
         ini["General"]["MenuKey"] = std::to_string(s.menuKey);
         ini["General"]["SkipIntro"] = s.skipIntro ? "1" : "0";
         ini["General"]["NoAttractVideo"] = s.noAttractVideo ? "1" : "0";
+        ini["General"]["ShowVersion"] = s.showVersion ? "1" : "0";
         ini["Display"]["FOVEnabled"] = s.fovEnabled ? "1" : "0";
         ini["Display"]["FOVScale"] = FormatFloat(s.fovScale);
         ini["Mouse"]["RawInput"] = s.rawMouse ? "1" : "0";

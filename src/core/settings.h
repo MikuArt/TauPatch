@@ -7,6 +7,7 @@ struct Settings {
     int menuKey = 112;            // VK_F1
     bool skipIntro = true;        // safe: on by default
     bool noAttractVideo = false;  // player preference, off by default
+    bool showVersion = true;      // "TauPatch x.y.z" in the main menu corner
     // [Display]
     bool fovEnabled = false;
     float fovScale = 1.0f;        // clamped to [0.5, 2.0]

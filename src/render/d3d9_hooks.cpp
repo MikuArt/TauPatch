@@ -5,6 +5,7 @@
 #include "core/log.h"
 #include "core/settings.h"
 #include "fixes/logic.h"
+#include "fixes/main_menu.h"
 #include "fixes/vsync.h"
 #include "render/frame_limiter.h"
 #include "ui/menu.h"
@@ -116,13 +117,20 @@ void RenderMenu(IDirect3DDevice9* device) {
     std::lock_guard lock(g_imguiMutex);
     if (!g_imguiReady) InitImGui(device);
     ui::Tick();
-    if (!ui::IsMenuOpen()) return;
+    bool open = ui::IsMenuOpen();
+    bool corner = logic::WatermarkVisible(CurrentSettings(), fixes::LastMainMenuTick(), GetTickCount64());
+    if (!open && !corner) return;
 
-    ImGui::GetIO().MouseDrawCursor = true;
+    // The corner text alone must leave the game's cursor alone.
+    ImGuiIO& io = ImGui::GetIO();
+    io.MouseDrawCursor = open;
+    if (open) io.ConfigFlags &= ~ImGuiConfigFlags_NoMouseCursorChange;
+    else io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;
     ImGui_ImplDX9_NewFrame();
     ImGui_ImplWin32_NewFrame();
     ImGui::NewFrame();
-    ui::Draw();
+    if (corner) ui::DrawWatermark();
+    if (open) ui::Draw();
     ImGui::EndFrame();
     ImGui::Render();
 

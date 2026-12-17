@@ -61,4 +61,9 @@ SolverStiffness ScaledStiffness(float tau, float frictionTau, float damping, flo
 // one, tau, damping, frictionTau at 0..3, integrateVelocityFactor x4 at 12, its inverse x4 at 16,
 // then dampDivTau, tauDivDamp, dampDivFrictionTau, frictionTauDivDamp at 20..23.
 bool IsSolverStiffness(const float* solver);
+
+// Whether the "TauPatch version" corner text shows. The main menu screen updates every frame
+// while it is on screen; `lastMainMenuTick` is the last of those updates (ms, 0 = never), `now`
+// the current time. Shown until 250 ms after the last update.
+bool WatermarkVisible(const Settings& s, uint64_t lastMainMenuTick, uint64_t now);
 }

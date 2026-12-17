@@ -85,6 +85,7 @@ void TabGeneral(Settings& s) {
     ImGui::SameLine();
     ImGui::TextDisabled("(applies at next launch)");
     if (ImGui::Checkbox("No idle video in main menu", &s.noAttractVideo)) MarkChanged();
+    if (ImGui::Checkbox("Show TauPatch version in main menu", &s.showVersion)) MarkChanged();
     ImGui::Separator();
     Section4GB();
 }
@@ -173,6 +174,24 @@ bool IsMenuOpen() { return g_open; }
 void SetMenuOpen(bool open) { g_open = open; }
 
 void Tick() { FlushIfDue(!g_open); }
+
+void DrawWatermark() {
+    char key[64], hint[96];
+    KeyName(CurrentSettings().menuKey, key, sizeof(key));
+    snprintf(hint, sizeof(hint), "Press %s for options", key);
+    const char* lines[] = {"TauPatch " TAUPATCH_VERSION_STRING, hint};
+
+    auto* draw = ImGui::GetForegroundDrawList();
+    ImVec2 screen = ImGui::GetIO().DisplaySize;
+    float margin = ImGui::GetFontSize() * 1.2f, y = screen.y - margin;
+    for (int i = 1; i >= 0; i--) {
+        ImVec2 size = ImGui::CalcTextSize(lines[i]);
+        y -= size.y;
+        ImVec2 at(screen.x - margin - size.x, y);
+        draw->AddText(ImVec2(at.x + 1, at.y + 1), IM_COL32(0, 0, 0, 160), lines[i]);
+        draw->AddText(at, i == 0 ? IM_COL32(255, 255, 255, 200) : IM_COL32(200, 200, 200, 150), lines[i]);
+    }
+}
 
 void Draw() {
     auto& s = CurrentSettings();

@@ -6,6 +6,10 @@
 #include <cstring>
 
 namespace tp::logic {
+bool WatermarkVisible(const Settings& s, uint64_t lastMainMenuTick, uint64_t now) {
+    return s.showVersion && lastMainMenuTick != 0 && now - lastMainMenuTick < 250;
+}
+
 float SolverTauScale(float stepTime) {
     if (!(stepTime > 0)) return 1;
     return std::min(1.0f, stepTime * 30.0f);

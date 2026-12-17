@@ -214,3 +214,30 @@ TEST(Physics, RejectsOtherData) {
 TEST(Physics, OnByDefault) {
     CHECK(Settings{}.fixPhysics);
 }
+
+using tp::logic::WatermarkVisible;
+
+TEST(Watermark, ShownWhileTheMainMenuRuns) {
+    Settings s;
+    CHECK(WatermarkVisible(s, 1000, 1100));
+}
+
+TEST(Watermark, GoneShortlyAfterTheMainMenuStops) {
+    Settings s;
+    CHECK(!WatermarkVisible(s, 1000, 1300));
+}
+
+TEST(Watermark, NeverBeforeTheMainMenuRan) {
+    Settings s;
+    CHECK(!WatermarkVisible(s, 0, 100));
+}
+
+TEST(Watermark, OffWhenDisabled) {
+    Settings s;
+    s.showVersion = false;
+    CHECK(!WatermarkVisible(s, 1000, 1100));
+}
+
+TEST(Watermark, OnByDefault) {
+    CHECK(Settings{}.showVersion);
+}

@@ -7,4 +7,6 @@ void SetMenuOpen(bool open);  // any thread
 void Tick();
 // Builds the ImGui window. Render thread, between ImGui::NewFrame and ImGui::Render, only when open.
 void Draw();
+// "TauPatch x.y.z" and the menu key, bottom right. Render thread, inside an ImGui frame.
+void DrawWatermark();
 }
