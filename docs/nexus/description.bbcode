@@ -1,64 +1,110 @@
-[size=5][b]TauPatch[/b][/size]
-[i]A community patch for Dead Space 3, with an in-game menu (F1).[/i]
+[center][size=6][b]TauPatch[/b][/size]
+[size=3][i]High frame rate and high resolution fixes for Dead Space 3, with an in-game menu.[/i][/size]
 
-TauPatch fixes problems the PC version of Dead Space 3 has at high frame rates and high resolutions, and adds a few options. Everything is set from an in-game menu, and every change applies live unless marked otherwise.
+[size=2]Version 0.1.0  ·  Press [b]F1[/b] in game  ·  Game files left untouched[/size][/center]
 
-It changes nothing in the game files: it runs from one DLL next to the game exe. Remove the DLL and the game is back to the original. The only exception is the optional 4GB patch, which you trigger yourself and which keeps a backup of the exe.
+[line]
+
+[size=4][b]Overview[/b][/size]
+
+Dead Space 3 on PC was built around 30 fps and 720p. Played at modern frame rates and resolutions, it shows a set of issues: V-Sync locked to 30 fps, floaty mouse aiming, ragdolls thrown across the room, small stutters when looking around, and tiny subtitles.
+
+TauPatch fixes these and adds a few quality-of-life options. Everything is set from an in-game menu, and most changes apply instantly.
+
+[list]
+[*][b]Non-destructive.[/b] TauPatch runs from a single DLL next to the game. Remove it and the game is exactly as before.
+[*][b]Safe by design.[/b] Each fix checks the game code before it changes anything. If the code is not what it expects, that fix stays off and says so in the log. The game is never left half-patched.
+[*][b]Sensible defaults.[/b] Fixes are on out of the box. Options that change how the game plays or feels are off until you turn them on.
+[/list]
+
+[line]
 
 [size=4][b]Features[/b][/size]
 
-[b]Display[/b]
+[size=3][b]Performance[/b][/size]
 [list]
-[*]Field of view: wider or narrower than the game's.
-[*]Subtitles that grow with your screen (the game sizes them for 720p), plus a size slider.
-[*]Forced anisotropic filtering, up to 16x.
-[*]Option to disable camera shake (off by default).
+[*][b]Real V-Sync[/b] at your monitor refresh rate. The game's own V-Sync holds it at 30 fps.
+[*][b]Frame limiter:[/b] monitor refresh rate, a custom cap, or none.
+[*][b]Precise frame time.[/b] The game counts frame time in whole milliseconds, so at high frame rates the world moves in uneven steps. TauPatch gives it a precise timer, which removes the small stutters when looking around.
+[*][b]Physics tuned to the frame rate.[/b] Ragdolls and loose objects behave as they do at 30 fps instead of being flung.
 [/list]
 
-[b]Controls[/b]
+[size=3][b]Controls[/b][/size]
 [list]
-[*]Raw mouse input: no smoothing, no acceleration, no camera lag, the same at any frame rate.
-[*]The mouse turns the camera as fast up and down as sideways (the game is 3x slower vertically).
+[*][b]Raw mouse input:[/b] no smoothing, no acceleration, no camera lag, and the same feel at any frame rate. Uses your in-game sensitivity.
+[*][b]Even mouse axes.[/b] The game turns the camera three times slower vertically than horizontally with a mouse. TauPatch makes both the same.
+[*]A controller is never affected by these options.
 [/list]
 
-[b]Performance[/b]
+[size=3][b]Display[/b][/size]
 [list]
-[*]Real V-Sync at your monitor refresh rate (the game's own V-Sync holds it at 30 fps).
-[*]Frame limiter: monitor refresh rate, custom, or none.
-[*]Physics tuned to the frame rate: ragdolls and loose bodies are no longer flung at high fps.
-[*]Precise frame time: removes the small stutters when looking around at high frame rates.
+[*][b]Field of view[/b] adjustable from 0.5x to 2x.
+[*][b]Readable subtitles.[/b] The game sizes them for a 720p screen, so TauPatch scales them with your resolution, with an extra size slider on top.
+[*][b]Anisotropic filtering[/b] up to 16x, for sharper floors and walls at an angle.
+[*][b]Camera shake[/b] can be turned off (optional, off by default).
 [/list]
 
-[b]Game[/b]
+[size=3][b]Game[/b][/size]
 [list]
-[*]Skip the intro logos.
-[*]No idle video in the main menu (optional).
-[*]4GB patch button, useful with texture mods.
+[*][b]Skip the intro logos[/b] and go straight to the main menu.
+[*][b]No idle video[/b] in the main menu (optional).
+[*][b]4GB patch[/b], applied from the menu with one click. It lets the game use 4 GB of memory, which helps with texture mods. The original exe is backed up first.
 [/list]
 
-Every fix checks the game code before changing anything. If it does not recognise it, that fix turns itself off and says so in TauPatch.log: the game is never left half-patched.
+[line]
 
 [size=4][b]Installation[/b][/size]
+
 [list=1]
+[*]Extract the archive.
 [*]Copy [b]dinput8.dll[/b] into the game folder, next to [b]deadspace3.exe[/b].
-[*]Start the game and press [b]F1[/b].
+[*]Start the game and press [b]F1[/b] to open the menu.
 [/list]
-TauPatch.ini is created on the first launch. Works with texture-loader mods that use d3d9.dll. If you already use another dinput8.dll mod, rename it to [b]dinput8_chain.dll[/b] and TauPatch loads it.
 
-[b]Uninstall:[/b] delete dinput8.dll, TauPatch.ini and TauPatch.log. If you applied the 4GB patch, the original exe is kept as deadspace3.exe.bak.
+Settings are saved to [b]TauPatch.ini[/b] in the game folder, created on first launch.
 
-[size=4][b]Notes[/b][/size]
+[b]Uninstall:[/b] delete [b]dinput8.dll[/b], [b]TauPatch.ini[/b] and [b]TauPatch.log[/b]. If you used the 4GB patch, your original exe is kept as [b]deadspace3.exe.bak[/b].
+
+[line]
+
+[size=4][b]Compatibility[/b][/size]
+
 [list]
-[*]TauPatch does not touch DRM, activation, the EA account or online play.
-[*]High frame rates may show other game bugs: please report them in the Bugs tab, with your TauPatch.log.
+[*][b]Texture mods:[/b] works alongside texture loaders that use [b]d3d9.dll[/b].
+[*][b]Other dinput8.dll mods:[/b] rename the other mod's file to [b]dinput8_chain.dll[/b] and TauPatch loads it for you.
+[*][b]Online play, DRM and the EA account:[/b] not touched in any way.
+[*][b]Game versions:[/b] developed on the PC release. On another version, any fix that does not recognise the game code turns itself off. The [b]Status[/b] page of the menu shows which fixes are active.
 [/list]
+
+[line]
+
+[size=4][b]Known issues[/b][/size]
+
+[list]
+[*]The health bar on Isaac's back has a slight wobble while idle. This is in the base game at any frame rate, and TauPatch does not fix it yet.
+[*]Running at very high frame rates may reveal other bugs in the game. Please report them, see below.
+[/list]
+
+[line]
+
+[size=4][b]Reporting a bug[/b][/size]
+
+Please use the [b]Bugs[/b] tab and include:
+[list]
+[*]your [b]TauPatch.log[/b] from the game folder;
+[*]what happened, and where in the game;
+[*]your frame rate and resolution.
+[/list]
+
+[line]
 
 [size=4][b]Credits[/b][/size]
+
 [list]
-[*][b]MarkerPatch[/b] by Wemino (Dead Space 2): the inspiration and the list of fixes to look for.
-[*][b]BrethrenPatch[/b] by RichardHafer: the intro logo skip.
-[*][b]DeadSpace3-RawInputMouseFix[/b] by slopkhayzo: the raw mouse method.
-[*]safetyhook, Dear ImGui, mINI.
+[*][b]Wemino[/b], for [b]MarkerPatch[/b] (Dead Space 2), which inspired this project and its list of fixes.
+[*][b]RichardHafer[/b], for [b]BrethrenPatch[/b] and its intro logo skip.
+[*][b]slopkhayzo[/b], for [b]DeadSpace3-RawInputMouseFix[/b] and its raw mouse method.
+[*]Libraries: [b]safetyhook[/b], [b]Dear ImGui[/b], [b]mINI[/b], [b]Zydis[/b]. Their licenses are in the archive.
 [/list]
 
-Source code: GPL-2.0 (link to the repository).
+TauPatch is free software under the GPL-2.0 license.
