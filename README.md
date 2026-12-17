@@ -1,5 +1,7 @@
 # TauPatch
 
+![TauPatch](docs/images/banner.png)
+
 A community patch for **Dead Space 3** (PC). It fixes problems the PC version has at high frame
 rates and high resolutions, and adds a few options, all from an in-game menu (**F1**).
 
