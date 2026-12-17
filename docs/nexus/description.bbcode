@@ -1,0 +1,64 @@
+[size=5][b]TauPatch[/b][/size]
+[i]A community patch for Dead Space 3, with an in-game menu (F1).[/i]
+
+TauPatch fixes problems the PC version of Dead Space 3 has at high frame rates and high resolutions, and adds a few options. Everything is set from an in-game menu, and every change applies live unless marked otherwise.
+
+It changes nothing in the game files: it runs from one DLL next to the game exe. Remove the DLL and the game is back to the original. The only exception is the optional 4GB patch, which you trigger yourself and which keeps a backup of the exe.
+
+[size=4][b]Features[/b][/size]
+
+[b]Display[/b]
+[list]
+[*]Field of view: wider or narrower than the game's.
+[*]Subtitles that grow with your screen (the game sizes them for 720p), plus a size slider.
+[*]Forced anisotropic filtering, up to 16x.
+[*]Option to disable camera shake (off by default).
+[/list]
+
+[b]Controls[/b]
+[list]
+[*]Raw mouse input: no smoothing, no acceleration, no camera lag, the same at any frame rate.
+[*]The mouse turns the camera as fast up and down as sideways (the game is 3x slower vertically).
+[/list]
+
+[b]Performance[/b]
+[list]
+[*]Real V-Sync at your monitor refresh rate (the game's own V-Sync holds it at 30 fps).
+[*]Frame limiter: monitor refresh rate, custom, or none.
+[*]Physics tuned to the frame rate: ragdolls and loose bodies are no longer flung at high fps.
+[*]Precise frame time: removes the small stutters when looking around at high frame rates.
+[/list]
+
+[b]Game[/b]
+[list]
+[*]Skip the intro logos.
+[*]No idle video in the main menu (optional).
+[*]4GB patch button, useful with texture mods.
+[/list]
+
+Every fix checks the game code before changing anything. If it does not recognise it, that fix turns itself off and says so in TauPatch.log: the game is never left half-patched.
+
+[size=4][b]Installation[/b][/size]
+[list=1]
+[*]Copy [b]dinput8.dll[/b] into the game folder, next to [b]deadspace3.exe[/b].
+[*]Start the game and press [b]F1[/b].
+[/list]
+TauPatch.ini is created on the first launch. Works with texture-loader mods that use d3d9.dll. If you already use another dinput8.dll mod, rename it to [b]dinput8_chain.dll[/b] and TauPatch loads it.
+
+[b]Uninstall:[/b] delete dinput8.dll, TauPatch.ini and TauPatch.log. If you applied the 4GB patch, the original exe is kept as deadspace3.exe.bak.
+
+[size=4][b]Notes[/b][/size]
+[list]
+[*]TauPatch does not touch DRM, activation, the EA account or online play.
+[*]High frame rates may show other game bugs: please report them in the Bugs tab, with your TauPatch.log.
+[/list]
+
+[size=4][b]Credits[/b][/size]
+[list]
+[*][b]MarkerPatch[/b] by Wemino (Dead Space 2): the inspiration and the list of fixes to look for.
+[*][b]BrethrenPatch[/b] by RichardHafer: the intro logo skip.
+[*][b]DeadSpace3-RawInputMouseFix[/b] by slopkhayzo: the raw mouse method.
+[*]safetyhook, Dear ImGui, mINI.
+[/list]
+
+Source code: GPL-2.0 (link to the repository).
