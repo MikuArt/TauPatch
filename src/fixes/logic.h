@@ -65,5 +65,18 @@ bool IsSolverStiffness(const float* solver);
 // Whether the "TauPatch version" corner text shows. The main menu screen updates every frame
 // while it is on screen; `lastMainMenuTick` is the last of those updates (ms, 0 = never), `now`
 // the current time. Shown until 250 ms after the last update.
+// Forced anisotropic filtering. D3D filter values: 1 point, 2 linear, 3 anisotropic.
+// `plainTexture` is false for render targets and depth textures (shadow maps, post effects),
+// which keep the game's filter. `level` 0 = off.
+uint32_t AnisotropicFilter(uint32_t requested, bool plainTexture, int level);
+// The level to use: the setting, limited by the card's maximum; 0 if under 2.
+int AnisotropyLevel(int setting, int deviceMax);
+
+// Text scale for a new subtitle line: the game's own scale (sized for 720p, the same in pixels
+// at every resolution), times screenHeight/720 when following the screen (never below 1;
+// height 0 = unknown), times the size setting. Values outside (0, 10] are not a text scale
+// and are kept as they are.
+float SubtitleScale(const Settings& s, float gameScale, int screenHeight);
+
 bool WatermarkVisible(const Settings& s, uint64_t lastMainMenuTick, uint64_t now);
 }

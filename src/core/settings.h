@@ -11,6 +11,9 @@ struct Settings {
     // [Display]
     bool fovEnabled = false;
     float fovScale = 1.0f;        // clamped to [0.5, 2.0]
+    bool subtitleFollowScreen = true;  // subtitles grow with the screen height (game size = 720p)
+    float subtitleScale = 1.0f;   // subtitle text size on top of that; clamped to [0.5, 3.0]
+    int anisotropy = 16;          // forced anisotropic filtering: 0 (off), 2, 4, 8 or 16
     // [Mouse]
     bool rawMouse = true;         // no smoothing, acceleration or camera lag with the mouse
     // [FrameRate]
@@ -21,6 +24,8 @@ struct Settings {
 
 inline constexpr float kFovScaleMin = 0.5f;
 inline constexpr float kFovScaleMax = 2.0f;
+inline constexpr float kSubtitleScaleMin = 0.5f;
+inline constexpr float kSubtitleScaleMax = 3.0f;
 inline constexpr int kFrameLimitMin = 30;
 inline constexpr int kFrameLimitMax = 1000;
 

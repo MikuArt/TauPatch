@@ -6,6 +6,21 @@
 #include <cstring>
 
 namespace tp::logic {
+uint32_t AnisotropicFilter(uint32_t requested, bool plainTexture, int level) {
+    return level >= 2 && plainTexture && requested == 2 ? 3 : requested;
+}
+
+int AnisotropyLevel(int setting, int deviceMax) {
+    int level = std::min(setting, deviceMax);
+    return level >= 2 ? level : 0;
+}
+
+float SubtitleScale(const Settings& s, float gameScale, int screenHeight) {
+    if (!(gameScale > 0.0f && gameScale <= 10.0f)) return gameScale;
+    float screen = s.subtitleFollowScreen ? std::max(1.0f, screenHeight / 720.0f) : 1.0f;
+    return gameScale * screen * s.subtitleScale;
+}
+
 bool WatermarkVisible(const Settings& s, uint64_t lastMainMenuTick, uint64_t now) {
     return s.showVersion && lastMainMenuTick != 0 && now - lastMainMenuTick < 250;
 }

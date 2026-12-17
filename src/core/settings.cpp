@@ -63,6 +63,9 @@ bool LoadSettings(const std::wstring& path, Settings& out) {
     ReadBool(ini, "General", "ShowVersion", out.showVersion);
     ReadBool(ini, "Display", "FOVEnabled", out.fovEnabled);
     ReadFloat(ini, "Display", "FOVScale", out.fovScale);
+    ReadInt(ini, "Display", "Anisotropy", out.anisotropy);
+    ReadBool(ini, "Display", "SubtitleFollowScreen", out.subtitleFollowScreen);
+    ReadFloat(ini, "Display", "SubtitleScale", out.subtitleScale);
     ReadBool(ini, "Mouse", "RawInput", out.rawMouse);
     ReadBool(ini, "FrameRate", "FixVSync", out.fixVSync);
     ReadInt(ini, "FrameRate", "FrameLimit", out.frameLimit);
@@ -70,6 +73,12 @@ bool LoadSettings(const std::wstring& path, Settings& out) {
 
     if (out.menuKey < 1 || out.menuKey > 254) out.menuKey = Settings{}.menuKey;
     out.fovScale = std::clamp(out.fovScale, kFovScaleMin, kFovScaleMax);
+    out.subtitleScale = std::clamp(out.subtitleScale, kSubtitleScaleMin, kSubtitleScaleMax);
+    {  // round down to a level the API takes
+        int level = 0;
+        for (int l : {2, 4, 8, 16}) if (out.anisotropy >= l) level = l;
+        out.anisotropy = level;
+    }
     if (out.frameLimit < 0) out.frameLimit = -1;
     else if (out.frameLimit > 0) out.frameLimit = std::clamp(out.frameLimit, kFrameLimitMin, kFrameLimitMax);
     return true;
@@ -88,6 +97,9 @@ bool SaveSettings(const std::wstring& path, const Settings& s) {
         ini["General"]["ShowVersion"] = s.showVersion ? "1" : "0";
         ini["Display"]["FOVEnabled"] = s.fovEnabled ? "1" : "0";
         ini["Display"]["FOVScale"] = FormatFloat(s.fovScale);
+        ini["Display"]["Anisotropy"] = std::to_string(s.anisotropy);
+        ini["Display"]["SubtitleFollowScreen"] = s.subtitleFollowScreen ? "1" : "0";
+        ini["Display"]["SubtitleScale"] = FormatFloat(s.subtitleScale);
         ini["Mouse"]["RawInput"] = s.rawMouse ? "1" : "0";
         ini["FrameRate"]["FixVSync"] = s.fixVSync ? "1" : "0";
         ini["FrameRate"]["FrameLimit"] = std::to_string(s.frameLimit);

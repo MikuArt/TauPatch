@@ -7,6 +7,7 @@
 #include "fixes/logic.h"
 #include "fixes/main_menu.h"
 #include "fixes/vsync.h"
+#include "render/anisotropy.h"
 #include "render/frame_limiter.h"
 #include "ui/menu.h"
 
@@ -155,6 +156,15 @@ void RenderMenu(IDirect3DDevice9* device) {
 FpsMeter g_fps(10.0);  // render thread only
 std::atomic<float> g_lastFps{0.0f};
 std::atomic<int> g_monitorHz{0};
+std::atomic<int> g_screenHeight{0};
+
+// Back buffer height; windowed with 0 means the window's client height.
+void UpdateScreenHeight(const D3DPRESENT_PARAMETERS* p, HWND window) {
+    int h = p ? static_cast<int>(p->BackBufferHeight) : 0;
+    RECT rc{};
+    if (h == 0 && window && GetClientRect(window, &rc)) h = rc.bottom - rc.top;
+    g_screenHeight = h;
+}
 
 // Refresh rate of the monitor showing the game window (0 if unknown).
 int MonitorHz(HWND window) {
@@ -204,6 +214,7 @@ void LogPresentParams(const char* what, const D3DPRESENT_PARAMETERS* p) {
 
 HRESULT WINAPI HookPresent(IDirect3DDevice9* self, const RECT* src, const RECT* dst, HWND wnd,
                            const RGNDATA* dirty) {
+    anisotropy::OnFrame();
     RenderMenu(self);
     double before = NowSeconds();
     HRESULT hr = g_presentHook.stdcall<HRESULT>(self, src, dst, wnd, dirty);
@@ -226,6 +237,8 @@ HRESULT WINAPI HookReset(IDirect3DDevice9* self, D3DPRESENT_PARAMETERS* params) 
         std::lock_guard lock(g_imguiMutex);
         if (g_imguiReady && SUCCEEDED(hr)) ImGui_ImplDX9_CreateDeviceObjects();
     }
+    if (SUCCEEDED(hr)) anisotropy::OnReset();
+    if (SUCCEEDED(hr)) UpdateScreenHeight(params, g_window);
     log::Info("device Reset: hr=0x%08lX", hr);
     return hr;
 }
@@ -245,6 +258,7 @@ void HookDevice(IDirect3DDevice9* device, HWND window) {
     g_resetHook = std::move(*reset);
     g_presentHook = std::move(*present);
     g_deviceHooked = true;
+    anisotropy::Install(device);
 
     g_window = window;
     g_origWndProc = reinterpret_cast<WNDPROC>(
@@ -263,6 +277,7 @@ HRESULT WINAPI HookCreateDevice(IDirect3D9* self, UINT adapter, D3DDEVTYPE type,
         HWND window = focus ? focus : (params ? params->hDeviceWindow : nullptr);
         HookDevice(*out, window);
         UpdateMonitorHz(window);
+        UpdateScreenHeight(params, window);
     }
     return hr;
 }
@@ -286,6 +301,7 @@ IDirect3D9* WINAPI HookDirect3DCreate9(UINT sdk) {
 
 float CurrentFps() { return g_lastFps; }
 int CurrentMonitorHz() { return g_monitorHz; }
+int CurrentScreenHeight() { return g_screenHeight; }
 
 void InstallD3D9Hook() {
     g_origCreate9 = reinterpret_cast<Direct3DCreate9Fn>(

@@ -8,4 +8,6 @@ void InstallD3D9Hook();
 float CurrentFps();
 // Refresh rate of the monitor showing the game (0 until the device exists).
 int CurrentMonitorHz();
+// Height in pixels of the game's back buffer (0 until the device exists). Any thread.
+int CurrentScreenHeight();
 }

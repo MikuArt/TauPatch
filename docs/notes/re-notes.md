@@ -120,3 +120,15 @@ re-checked on the tested build:
   getter, [src+0xF0]); the menu resets it to 3 on each open. Forcing the getter to 4 made the
   game ask the label of index 3, but nothing was shown: the screen layout (data, not code) has
   three button slots. A fourth entry would need the UI layout data changed.
+
+## Subtitles (in progress, 2026-12-17)
+
+- Audio options object: global 0x11D191C, secondary vtable 0xD7ACCC (slot 0 = load 0x645090, reads "Audio.Subtitles").
+  Applying the options sets bit 0x80 of `[[0x11D1A90]+4]` (0x632D20).
+- Subtitle manager update 0x5B3E00: updates channel `this+0x1C` always and the subtitles channel `this+0x2C`
+  (via 0x590B70) only when that bit is set. Read live at 0x5B3E38 only during dialogue.
+- Each subtitle line is a new 0x50-byte element made in 0x5B3F70 (only caller 0x5B4B90, with the name "subtitles"):
+  0x567970 copies the Framework::Text template (pos/size, justify, fontID hash, scale, colours, shadow).
+  The text scale is at element+0x20 (0.64 in the shipped data). Element right after the copy: esi at 0x5B3FAC.
+- Confirmed live: scaling element+0x20 right after the copy in 0x5B3E60 (return 0x5B3F04) makes the line bigger. Lines go through 0x5B4BB0 (arg 2 = channel name, "titles" or "subtitles").
+- A MemoryAccessMonitor on a heap element crashed the game once: do not watch heap memory that the game frees.

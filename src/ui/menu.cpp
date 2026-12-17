@@ -5,6 +5,7 @@
 #include "core/paths.h"
 #include "core/settings.h"
 #include "fixes/fix.h"
+#include "render/anisotropy.h"
 #include "render/d3d9_hooks.h"
 #include "version.h"
 
@@ -96,6 +97,26 @@ void TabDisplay(Settings& s) {
     if (ImGui::SliderFloat("FOV scale", &s.fovScale, kFovScaleMin, kFovScaleMax, "%.2f"))
         MarkChanged();
     ImGui::EndDisabled();
+    ImGui::Separator();
+
+    if (ImGui::Checkbox("Subtitles follow screen size", &s.subtitleFollowScreen)) MarkChanged();
+    int height = render::CurrentScreenHeight();
+    ImGui::TextWrapped("The game sizes subtitles for a 720p screen. With this on they grow with your "
+                       "screen (%d pixels high: x%.2f).", height, height > 720 ? height / 720.0f : 1.0f);
+    if (ImGui::SliderFloat("Subtitle size", &s.subtitleScale, kSubtitleScaleMin, kSubtitleScaleMax, "%.2fx"))
+        MarkChanged();
+    ImGui::TextWrapped("Applies to the next subtitle line. 1.00x keeps the size above.");
+    ImGui::Separator();
+
+    static const char* kLevels[] = {"Off", "2x", "4x", "8x", "16x"};
+    int index = s.anisotropy >= 16 ? 4 : s.anisotropy >= 8 ? 3 : s.anisotropy >= 4 ? 2 : s.anisotropy >= 2 ? 1 : 0;
+    if (ImGui::Combo("Anisotropic filtering", &index, kLevels, IM_ARRAYSIZE(kLevels))) {
+        s.anisotropy = index ? 1 << index : 0;
+        MarkChanged();
+    }
+    ImGui::TextWrapped("Sharper textures on floors and walls seen at an angle. Little cost on a modern card.");
+    if (s.anisotropy && !render::anisotropy::ActiveLevel())
+        ImGui::TextDisabled("Not active: the graphics card does not report anisotropic filtering.");
 }
 
 void TabMouse(Settings& s) {

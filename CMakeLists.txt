@@ -35,6 +35,7 @@ add_library(taupatch SHARED
     src/dllmain.cpp
     src/proxy/dinput8_proxy.cpp
     src/render/d3d9_hooks.cpp
+    src/render/anisotropy.cpp
     src/ui/menu.cpp
     src/fixes/fov.cpp
     src/fixes/movies.cpp
@@ -43,6 +44,7 @@ add_library(taupatch SHARED
     src/fixes/raw_mouse.cpp
     src/fixes/physics_rate.cpp
     src/fixes/main_menu.cpp
+    src/fixes/subtitles.cpp
     src/render/frame_limiter.cpp
     src/version.rc
     src/dinput8.def)

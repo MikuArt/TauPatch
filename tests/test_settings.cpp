@@ -119,3 +119,28 @@ TEST(Settings, FrameLimitRange) {
     CHECK(LoadSettings(path.wstring(), s));
     CHECK(s.frameLimit == -1);  // any negative: no limit
 }
+
+TEST(Settings, AnisotropyRoundedToAValidLevel) {
+    auto path = TempFile("aniso.ini");
+    WriteFile(path, "[Display]\nAnisotropy=99\n");
+    Settings s;
+    CHECK(LoadSettings(path.wstring(), s));
+    CHECK(s.anisotropy == 16);
+    WriteFile(path, "[Display]\nAnisotropy=5\n");
+    CHECK(LoadSettings(path.wstring(), s));
+    CHECK(s.anisotropy == 4);
+    WriteFile(path, "[Display]\nAnisotropy=1\n");
+    CHECK(LoadSettings(path.wstring(), s));
+    CHECK(s.anisotropy == 0);
+}
+
+TEST(Settings, SubtitleScaleClamped) {
+    auto path = TempFile("subs.ini");
+    WriteFile(path, "[Display]\nSubtitleScale=9\n");
+    Settings s;
+    CHECK(LoadSettings(path.wstring(), s));
+    CHECK(s.subtitleScale == tp::kSubtitleScaleMax);
+    WriteFile(path, "[Display]\nSubtitleScale=0.1\n");
+    CHECK(LoadSettings(path.wstring(), s));
+    CHECK(s.subtitleScale == tp::kSubtitleScaleMin);
+}

@@ -241,3 +241,79 @@ TEST(Watermark, OffWhenDisabled) {
 TEST(Watermark, OnByDefault) {
     CHECK(Settings{}.showVersion);
 }
+
+using tp::logic::AnisotropicFilter;
+using tp::logic::AnisotropyLevel;
+
+TEST(Anisotropy, LinearBecomesAnisotropicOnPlainTextures) {
+    CHECK(AnisotropicFilter(2, true, 16) == 3);
+}
+
+TEST(Anisotropy, PointFilterLeftAlone) {
+    CHECK(AnisotropicFilter(1, true, 16) == 1);
+}
+
+TEST(Anisotropy, RenderTargetsAndDepthLeftAlone) {
+    CHECK(AnisotropicFilter(2, false, 16) == 2);
+}
+
+TEST(Anisotropy, OffLeavesTheGameFilter) {
+    CHECK(AnisotropicFilter(2, true, 0) == 2);
+}
+
+TEST(Anisotropy, LevelLimitedByTheCard) {
+    CHECK(AnisotropyLevel(16, 8) == 8);
+    CHECK(AnisotropyLevel(16, 16) == 16);
+    CHECK(AnisotropyLevel(8, 16) == 8);
+}
+
+TEST(Anisotropy, LevelOffWhenTheCardCannot) {
+    CHECK(AnisotropyLevel(16, 1) == 0);
+    CHECK(AnisotropyLevel(0, 16) == 0);
+}
+
+TEST(Anisotropy, SixteenByDefault) {
+    CHECK(Settings{}.anisotropy == 16);
+}
+
+
+using tp::logic::SubtitleScale;
+
+TEST(Subtitles, ScaledBySetting) {
+    Settings s;
+    s.subtitleFollowScreen = false;
+    s.subtitleScale = 1.5f;
+    CHECK(SubtitleScale(s, 0.64f, 1440) == 0.64f * 1.5f);
+}
+
+TEST(Subtitles, FollowScreenByDefault) {
+    CHECK(Settings{}.subtitleScale == 1.0f);
+    CHECK(Settings{}.subtitleFollowScreen);
+}
+
+TEST(Subtitles, FollowScreenScalesFrom720p) {
+    Settings s;
+    CHECK(SubtitleScale(s, 0.64f, 720) == 0.64f);
+    CHECK(SubtitleScale(s, 0.64f, 1440) == 0.64f * 2.0f);
+    CHECK(SubtitleScale(s, 0.64f, 1080) == 0.64f * 1.5f);
+}
+
+TEST(Subtitles, FollowScreenNeverShrinks) {
+    Settings s;
+    CHECK(SubtitleScale(s, 0.64f, 600) == 0.64f);
+    CHECK(SubtitleScale(s, 0.64f, 0) == 0.64f);  // size unknown
+}
+
+TEST(Subtitles, FollowScreenAndSettingCombine) {
+    Settings s;
+    s.subtitleScale = 0.75f;
+    CHECK(SubtitleScale(s, 0.64f, 1440) == 0.64f * 2.0f * 0.75f);
+}
+
+TEST(Subtitles, BadGameValueLeftAlone) {
+    Settings s;
+    s.subtitleScale = 2.0f;
+    CHECK(SubtitleScale(s, 0.0f, 1440) == 0.0f);
+    CHECK(SubtitleScale(s, -1.0f, 1440) == -1.0f);
+    CHECK(SubtitleScale(s, 50.0f, 1440) == 50.0f);
+}
