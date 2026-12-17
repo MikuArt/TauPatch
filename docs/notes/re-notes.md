@@ -92,6 +92,11 @@ re-checked on the tested build:
   [esi+5F4]/[esi+5F8] blended in the state function) and `0074DC60` (aim transition). Factors of 1
   remove the camera lag. Only fixing `0074DA6D` left a drift when not aiming.
 - Active device: `[[011D1914]+578]` == 0x12 for the mouse.
+- Vertical speed: at `0073F7E1` the chase camera computes pitch speed [esi+158] (0.0436) x
+  [esi+70] x [ebp-0C] (1, from `0042EE80`) into [ebp-30], and yaw speed [esi+150] (0.0611) x
+  [esi+70] x [ebp-44] (2.15, from `0042ED00`/`ED80`/`EE00`) x [ebp-18]: up/down is 3x slower.
+  Confirmed live: writing the yaw speed into [ebp-30] at `0073F7F0` makes both axes feel the same
+  (user: "horizontal et vertical sont identiques").
 - Method and damping site from DeadSpace3-RawInputMouseFix by slopkhayzo (MIT).
 
 ## Physics at high frame rates (ragdolls)

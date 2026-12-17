@@ -76,6 +76,13 @@ bool RawMouseRate(float stickX, float stickY, float frameTime, float& x, float& 
     return true;
 }
 
+float MousePitchSpeed(bool equal, float gamePitch, float yawBase, float yawSensitivity, float frameFactor) {
+    if (!equal) return gamePitch;
+    if (!(yawBase > 0 && yawBase < 1) || !(yawSensitivity > 0 && yawSensitivity < 100) || !(frameFactor > 0))
+        return gamePitch;
+    return yawBase * frameFactor * yawSensitivity;
+}
+
 Pacing NextDeadline(int64_t deadline, int64_t now, int64_t period) {
     if (now - deadline > period) deadline = now;
     return {deadline, deadline + period};

@@ -128,6 +128,9 @@ void TabMouse(Settings& s) {
     if (ImGui::Checkbox("Raw mouse input", &s.rawMouse)) MarkChanged();
     ImGui::TextWrapped("Mouse turns the camera 1:1: no smoothing, no acceleration, no camera lag. "
                        "Uses the in-game mouse sensitivity. A controller is not affected.");
+    if (ImGui::Checkbox("Same speed up/down as sideways", &s.mouseEqualAxes)) MarkChanged();
+    ImGui::TextWrapped("The game turns the camera 3x slower up and down than sideways with the mouse. "
+                       "A controller is not affected.");
 }
 
 void TabFrameRate(Settings& s) {

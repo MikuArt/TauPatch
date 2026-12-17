@@ -17,6 +17,7 @@ struct Settings {
     bool noCameraShake = false;   // player preference: no screen shake from hits, stomps, blasts
     // [Mouse]
     bool rawMouse = true;         // no smoothing, acceleration or camera lag with the mouse
+    bool mouseEqualAxes = true;   // mouse turns as fast up and down as sideways (game: 3x slower)
     // [FrameRate]
     bool fixVSync = true;         // game V-Sync caps at 30 fps: replaced by real V-Sync
     int frameLimit = 0;           // 0 = monitor refresh rate, -1 = none, else fps in range

@@ -42,6 +42,12 @@ bool IsMouseDevice(uint8_t deviceType);
 // frame time is not positive.
 bool RawMouseRate(float stickX, float stickY, float frameTime, float& x, float& y);
 
+// Vertical turn speed of the chase camera with the mouse. The game turns 3x slower up and down
+// (pitch 0.0436 x 1) than sideways (yaw 0.0611 x 2.15); with `equal` the pitch uses the yaw
+// speed, yawBase x yawSensitivity x frameFactor. The game's speed is kept when off or when a
+// value is not a plausible turn rate.
+float MousePitchSpeed(bool equal, float gamePitch, float yawBase, float yawSensitivity, float frameFactor);
+
 // Havok solver stiffness. The game steps physics once per frame, and the solver corrects
 // penetration and joint error by tau x error / stepTime: at high frame rates that correction is
 // far stronger than at the 30 fps the game was tuned for, and ragdolls are flung. Scaling tau by
