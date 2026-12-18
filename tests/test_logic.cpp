@@ -386,9 +386,19 @@ TEST(DoorBuzz, LearnsTheBuzzSourceThenMutesIt) {
     DoorBuzzFilter f;
     uint64_t now = 1'000'000;
     f.OnInstanceAdded(kBuzz, now);
-    CHECK(!f.OnVoiceStart(kBuzzSource, now + 100));  // not learnt yet
-    now = FeedBuzz(f, now + 1000, 10);
-    CHECK(f.OnVoiceStart(kBuzzSource, now));          // learnt: muted even with no add just before
+    CHECK(f.OnVoiceStart(kBuzzSource, now + 100));   // not learnt yet, but right after a buzz add
+    CHECK(!f.OnVoiceStart(kBuzzSource, now + 200));  // not learnt, no add just before: kept
+    now = FeedBuzz(f, now + 1000, 2);                 // 3 in a row: learnt
+    CHECK(f.OnVoiceStart(kBuzzSource, now));          // muted even with no add just before
+}
+
+TEST(DoorBuzz, SilentFromTheFirstVoice) {
+    DoorBuzzFilter f;
+    uint64_t now = 1'000'000;
+    for (int i = 0; i < 5; i++, now += 1000) {        // loading a save next to a buzzing door
+        f.OnInstanceAdded(kBuzz, now);
+        CHECK(f.OnVoiceStart(kBuzzSource, now + 100));
+    }
 }
 
 TEST(DoorBuzz, OtherSoundsAreNeverMuted) {
@@ -425,10 +435,40 @@ TEST(DoorBuzz, LateVoicesDoNotCount) {
     CHECK(!f.OnVoiceStart(0x44444444, now));
 }
 
+TEST(DoorBuzz, KeepsTheSourceThroughAPause) {
+    DoorBuzzFilter f;
+    uint64_t now = FeedBuzz(f, 1'000'000, 20);
+    now += 20'000'000;                                 // 20 s in the pause menu: no buzz add
+    f.OnInstanceAdded(kBuzz, now);
+    CHECK(f.OnVoiceStart(kBuzzSource, now + 100));    // muted from the first voice after it
+}
+
+TEST(DoorBuzz, FollowsANewSource) {
+    DoorBuzzFilter f;
+    uint64_t now = FeedBuzz(f, 1'000'000, 20);
+    for (int i = 0; i < 3; i++, now += 1000) {        // the buzz now comes from elsewhere
+        f.OnInstanceAdded(kBuzz, now);
+        f.OnVoiceStart(0x55555555, now + 100);
+    }
+    CHECK(f.OnVoiceStart(0x55555555, now));
+    CHECK(!f.OnVoiceStart(kBuzzSource, now));
+}
+
+TEST(DoorBuzz, OneOffVoicesBetweenBuzzVoicesAreNotLearnt) {
+    DoorBuzzFilter f;
+    uint64_t now = FeedBuzz(f, 1'000'000, 20);
+    for (int i = 0; i < 30; i++, now += 3000) {       // now and then another voice wins the race
+        f.OnInstanceAdded(kBuzz, now);
+        f.OnVoiceStart(i % 3 == 0 ? 0x66666666 : kBuzzSource, now + 100);
+    }
+    CHECK(f.OnVoiceStart(kBuzzSource, now));
+    CHECK(!f.OnVoiceStart(0x66666666, now));
+}
+
 TEST(DoorBuzz, ForgetsWhenTheBuzzStops) {
     DoorBuzzFilter f;
     uint64_t now = FeedBuzz(f, 1'000'000, 20);
     CHECK(f.OnVoiceStart(kBuzzSource, now));
-    now += 1'500'000;                                  // 1.5 s with no buzz add: area changed
+    now += 61'000'000;                                 // a minute with no buzz add: area changed
     CHECK(!f.OnVoiceStart(kBuzzSource, now));         // the address may now be another sound
 }

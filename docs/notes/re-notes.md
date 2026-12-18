@@ -190,4 +190,8 @@ re-checked on the tested build:
 - Velocity 0 on those voices removes the buzz at every affected door; no other sound went missing.
   A time-window-only match (mute the next voice after each add) missed about 5% and left the buzz
   "par à-coups"; learning the source and muting all its voices fixed that.
-- Fix: src/fixes/door_buzz.cpp + logic::DoorBuzzFilter (forgets the source after 1 s without adds).
+- Fix: src/fixes/door_buzz.cpp + logic::DoorBuzzFilter: learns the source after 3 voices in a row
+  (about 0.1 s), keeps it through pauses, forgets it after a minute without adds. A first version
+  forgot it after 1 s, so the buzz came back for a moment after every pause.
+  Until the source is learnt, the first voice after each buzz add is muted too, so the buzz is
+  silent from its first voice after loading a save (other voices are rare: about 4 a second).

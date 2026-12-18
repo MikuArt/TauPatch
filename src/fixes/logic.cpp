@@ -105,9 +105,10 @@ bool PatchStartupLogos(uintptr_t fldSite) {
 }
 
 void DoorBuzzFilter::Forget() {
-    for (auto& c : candidates_) c = {};
-    buzzSource_ = 0;
     armed_ = false;
+    streakSource_ = 0;
+    streak_ = 0;
+    buzzSource_ = 0;
 }
 
 void DoorBuzzFilter::OnInstanceAdded(uint32_t sound, uint64_t now) {
@@ -118,23 +119,22 @@ void DoorBuzzFilter::OnInstanceAdded(uint32_t sound, uint64_t now) {
 }
 
 bool DoorBuzzFilter::OnVoiceStart(uint32_t source, uint64_t now) {
-    if (!lastAdd_ || now - lastAdd_ > kForgetAfter) {
-        if (buzzSource_ || armed_) Forget();
+    if (!lastAdd_) return false;
+    if (now - lastAdd_ > kForgetAfter) {
+        if (buzzSource_ || streak_) Forget();
         return false;
     }
+    bool caused = false;  // the first voice within 4 ms of a buzz instance being added
     if (armed_) {
         armed_ = false;
-        if (now - lastAdd_ <= kCauseWindow && !buzzSource_ && source) {
-            Candidate* slot = nullptr;
-            for (auto& c : candidates_)
-                if (c.source == source) slot = &c;
-            if (!slot)
-                for (auto& c : candidates_)
-                    if (!slot || c.votes < slot->votes) slot = &c;  // empty or weakest slot
-            if (slot->source != source) *slot = {source, 0};
-            if (++slot->votes >= kVotesToLearn) buzzSource_ = source;
+        if (now - lastAdd_ <= kCauseWindow && source) {
+            caused = true;
+            streak_ = source == streakSource_ ? streak_ + 1 : 1;
+            streakSource_ = source;
+            if (streak_ >= kStreakToLearn) buzzSource_ = source;
         }
     }
-    return buzzSource_ && source == buzzSource_;
+    if (!buzzSource_) return caused;  // until the source is learnt, mute what the buzz starts
+    return source == buzzSource_;
 }
 }

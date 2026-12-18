@@ -94,9 +94,11 @@ float SubtitleScale(const Settings& s, float gameScale, int screenHeight);
 // Door buzz. Near some doors the game re-creates the sound 0xA22CA953 about 240 times a second;
 // about 30 times a second that starts a short voice, always from the same source, and those
 // voices together are a continuous buzz. The filter learns that source (the first voice to start
-// within 4 ms of a buzz instance being added, 10 times) and says to mute its voices. It forgets
-// it once no buzz instance has been added for a second: the source is a memory address, which
-// another sound may use after the area changes. Times are in microseconds.
+// within 4 ms of a buzz instance being added, from the same source 3 times in a row) and says to
+// mute its voices; a new source learnt the same way replaces it. Until a source is learnt (after
+// loading a save next to a buzzing door), that first voice after each buzz instance is muted. It is kept through pauses and
+// forgotten after a minute with no buzz instance: the source is a memory address, which another
+// sound may use after the area changes. Times are in microseconds.
 class DoorBuzzFilter {
 public:
     static constexpr uint32_t kSound = 0xA22CA953;
@@ -106,17 +108,13 @@ public:
 
 private:
     static constexpr uint64_t kCauseWindow = 4'000;
-    static constexpr uint64_t kForgetAfter = 1'000'000;
-    static constexpr int kVotesToLearn = 10;
-    static constexpr int kCandidates = 8;
-    struct Candidate {
-        uint32_t source = 0;
-        int votes = 0;
-    };
+    static constexpr uint64_t kForgetAfter = 60'000'000;
+    static constexpr int kStreakToLearn = 3;
     void Forget();
     uint64_t lastAdd_ = 0;
     bool armed_ = false;
-    Candidate candidates_[kCandidates];
+    uint32_t streakSource_ = 0;
+    int streak_ = 0;
     uint32_t buzzSource_ = 0;  // 0 = not learnt
 };
 
