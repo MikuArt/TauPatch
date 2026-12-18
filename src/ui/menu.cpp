@@ -227,6 +227,11 @@ void PageGame(Settings& s) {
     Toggle("No idle video in main menu", &s.noAttractVideo, "The menu stays put when left alone.");
     Toggle("Show TauPatch version in main menu", &s.showVersion, "Bottom right of the main menu.");
 
+    Header("AUDIO");
+    Toggle("Fix door buzz", &s.fixDoorBuzz, "Silences the buzz some doors make.",
+           "The game restarts one sound about 30 times a second near those doors. Only that sound "
+           "is silenced.");
+
     Header("MENU KEY");
     char key[64];
     KeyName(s.menuKey, key, sizeof(key));

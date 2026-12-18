@@ -103,4 +103,38 @@ bool PatchStartupLogos(uintptr_t fldSite) {
     const uint8_t fldz[] = {0xD9, 0xEE, 0x90, 0x90, 0x90, 0x90};
     return mem::Write(sendSite, nops, sizeof(nops)) && mem::Write(fldSite, fldz, sizeof(fldz));
 }
+
+void DoorBuzzFilter::Forget() {
+    for (auto& c : candidates_) c = {};
+    buzzSource_ = 0;
+    armed_ = false;
+}
+
+void DoorBuzzFilter::OnInstanceAdded(uint32_t sound, uint64_t now) {
+    if (sound != kSound) return;
+    if (lastAdd_ && now - lastAdd_ > kForgetAfter) Forget();
+    lastAdd_ = now;
+    armed_ = true;
+}
+
+bool DoorBuzzFilter::OnVoiceStart(uint32_t source, uint64_t now) {
+    if (!lastAdd_ || now - lastAdd_ > kForgetAfter) {
+        if (buzzSource_ || armed_) Forget();
+        return false;
+    }
+    if (armed_) {
+        armed_ = false;
+        if (now - lastAdd_ <= kCauseWindow && !buzzSource_ && source) {
+            Candidate* slot = nullptr;
+            for (auto& c : candidates_)
+                if (c.source == source) slot = &c;
+            if (!slot)
+                for (auto& c : candidates_)
+                    if (!slot || c.votes < slot->votes) slot = &c;  // empty or weakest slot
+            if (slot->source != source) *slot = {source, 0};
+            if (++slot->votes >= kVotesToLearn) buzzSource_ = source;
+        }
+    }
+    return buzzSource_ && source == buzzSource_;
+}
 }

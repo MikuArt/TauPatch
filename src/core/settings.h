@@ -23,6 +23,8 @@ struct Settings {
     int frameLimit = 0;           // 0 = monitor refresh rate, -1 = none, else fps in range
     bool fixPhysics = true;       // physics solver tuned to the frame rate (ragdolls flung)
     bool preciseFrameTime = true; // frame time in microseconds, not whole ms (micro-stutter)
+    // [Audio]
+    bool fixDoorBuzz = true;      // silences the buzz some doors make (a sound restarted 30x/s)
 };
 
 inline constexpr float kFovScaleMin = 0.5f;

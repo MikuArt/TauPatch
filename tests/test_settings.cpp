@@ -155,3 +155,14 @@ TEST(Settings, CameraShakeKeptByDefaultAndSaved) {
     CHECK(LoadSettings(path.wstring(), out));
     CHECK(out.noCameraShake == true);
 }
+
+TEST(Settings, DoorBuzzFixOnByDefaultAndSaved) {
+    CHECK(Settings{}.fixDoorBuzz == true);  // a bug fix: on by default
+    auto path = TempFile("buzz.ini");
+    Settings in;
+    in.fixDoorBuzz = false;
+    CHECK(SaveSettings(path.wstring(), in));
+    Settings out;
+    CHECK(LoadSettings(path.wstring(), out));
+    CHECK(out.fixDoorBuzz == false);
+}

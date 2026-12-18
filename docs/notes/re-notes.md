@@ -171,3 +171,23 @@ re-checked on the tested build:
 - Fix: after the tick, the precise value replaces both (unless the game's is 0 or the precise one
   is outside 0..0.1 s). Confirmed live (user: "plus fluide"), ~279 fps steady.
 - Possible further step if still uneven: hand the game the present-to-present interval instead.
+
+## Door buzz
+
+- Symptom: near some doors (kinesis torque doors among them) a continuous, stuttering buzz, in the
+  base game, at any frame rate; at 30 fps it only sounds choppier.
+- The audio engine (EAAudioCore / "EARS") logs through 0xA5F010, an empty `ret` in this build, so
+  its call sites still push the arguments. Useful log sites (call instruction):
+  - 0xB472FC `ASoundManager::Play("%s")`: name of a one-shot sound (the door buzz never shows here);
+  - 0xB3E5D8 `ASoundManager::AddInstance(instanceID %d, guid 0x%08x)`;
+  - 0xB4294C/0xB42977/0xB4541D/0xB45442 `DeleteInstance`;
+  - 0xB35AF3 `Voice_Start[%d]: vel %d, rate %ld, rvb %d` (ecx = voice, vel stored at voice+0x1C,
+    5th argument = the voice's source); 0xB35CC1 `VoiceFree`; 0xB352B5/0xB3AC11 Play/StopStream.
+- Live, near a buzzing door: sound guid 0xA22CA953 is added about 240 times a second (2400 per 10 s)
+  and deleted right after; about 30 times a second a voice starts within a few ms of an add, always
+  with the same source value (a heap address, 0x100E045C that session). 490 of 494 voices in 15 s
+  came from that source. No voice lives longer than a few seconds: the "loop" is restarts.
+- Velocity 0 on those voices removes the buzz at every affected door; no other sound went missing.
+  A time-window-only match (mute the next voice after each add) missed about 5% and left the buzz
+  "par à-coups"; learning the source and muting all its voices fixed that.
+- Fix: src/fixes/door_buzz.cpp + logic::DoorBuzzFilter (forgets the source after 1 s without adds).

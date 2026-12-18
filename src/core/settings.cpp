@@ -73,6 +73,7 @@ bool LoadSettings(const std::wstring& path, Settings& out) {
     ReadInt(ini, "FrameRate", "FrameLimit", out.frameLimit);
     ReadBool(ini, "FrameRate", "FixPhysics", out.fixPhysics);
     ReadBool(ini, "FrameRate", "PreciseFrameTime", out.preciseFrameTime);
+    ReadBool(ini, "Audio", "FixDoorBuzz", out.fixDoorBuzz);
 
     if (out.menuKey < 1 || out.menuKey > 254) out.menuKey = Settings{}.menuKey;
     out.fovScale = std::clamp(out.fovScale, kFovScaleMin, kFovScaleMax);
@@ -110,6 +111,7 @@ bool SaveSettings(const std::wstring& path, const Settings& s) {
         ini["FrameRate"]["FrameLimit"] = std::to_string(s.frameLimit);
         ini["FrameRate"]["FixPhysics"] = s.fixPhysics ? "1" : "0";
         ini["FrameRate"]["PreciseFrameTime"] = s.preciseFrameTime ? "1" : "0";
+        ini["Audio"]["FixDoorBuzz"] = s.fixDoorBuzz ? "1" : "0";
 
         return file.write(ini, true);
     } catch (...) {

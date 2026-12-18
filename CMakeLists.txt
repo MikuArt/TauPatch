@@ -47,6 +47,7 @@ add_library(taupatch SHARED
     src/fixes/main_menu.cpp
     src/fixes/subtitles.cpp
     src/fixes/camera_shake.cpp
+    src/fixes/door_buzz.cpp
     src/fixes/frame_time.cpp
     src/render/frame_limiter.cpp
     src/version.rc

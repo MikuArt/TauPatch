@@ -8,6 +8,7 @@
 using tp::Settings;
 using tp::logic::FovScaleFor;
 using tp::logic::ShouldSkipMovie;
+using tp::logic::DoorBuzzFilter;
 
 TEST(Fov, DisabledKeepsGameValue) {
     Settings s;
@@ -363,4 +364,71 @@ TEST(Subtitles, BadGameValueLeftAlone) {
     CHECK(SubtitleScale(s, 0.0f, 1440) == 0.0f);
     CHECK(SubtitleScale(s, -1.0f, 1440) == -1.0f);
     CHECK(SubtitleScale(s, 50.0f, 1440) == 50.0f);
+}
+
+// Door buzz: the sound 0xA22CA953 is re-created about 240 times a second and starts a voice
+// about 30 times a second, always from the same source; those voices are the buzz.
+namespace {
+constexpr uint32_t kBuzz = 0xA22CA953;
+constexpr uint32_t kBuzzSource = 0x100E045C;
+
+// Feeds `count` buzz cycles 1 ms apart in time: instance added, then its voice 100 us later.
+uint64_t FeedBuzz(DoorBuzzFilter& f, uint64_t now, int count) {
+    for (int i = 0; i < count; i++, now += 1000) {
+        f.OnInstanceAdded(kBuzz, now);
+        f.OnVoiceStart(kBuzzSource, now + 100);
+    }
+    return now;
+}
+}
+
+TEST(DoorBuzz, LearnsTheBuzzSourceThenMutesIt) {
+    DoorBuzzFilter f;
+    uint64_t now = 1'000'000;
+    f.OnInstanceAdded(kBuzz, now);
+    CHECK(!f.OnVoiceStart(kBuzzSource, now + 100));  // not learnt yet
+    now = FeedBuzz(f, now + 1000, 10);
+    CHECK(f.OnVoiceStart(kBuzzSource, now));          // learnt: muted even with no add just before
+}
+
+TEST(DoorBuzz, OtherSoundsAreNeverMuted) {
+    DoorBuzzFilter f;
+    uint64_t now = FeedBuzz(f, 1'000'000, 20);
+    CHECK(!f.OnVoiceStart(0x12345678, now));          // another source
+    f.OnInstanceAdded(kBuzz, now);
+    CHECK(!f.OnVoiceStart(0x12345678, now + 100));    // once right after a buzz add: not enough
+    for (int i = 0; i < 20; i++) {                    // a sound that is not the buzz
+        f.OnInstanceAdded(0x11111111, now + i * 1000);
+        CHECK(!f.OnVoiceStart(0x22222222, now + i * 1000 + 100));
+    }
+}
+
+TEST(DoorBuzz, OnlyTheFirstVoiceAfterAnAddCounts) {
+    DoorBuzzFilter f;
+    uint64_t now = 1'000'000;
+    for (int i = 0; i < 20; i++, now += 1000) {
+        f.OnInstanceAdded(kBuzz, now);
+        f.OnVoiceStart(kBuzzSource, now + 100);
+        f.OnVoiceStart(0x33333333, now + 200);        // second voice after the same add
+    }
+    CHECK(f.OnVoiceStart(kBuzzSource, now));
+    CHECK(!f.OnVoiceStart(0x33333333, now));
+}
+
+TEST(DoorBuzz, LateVoicesDoNotCount) {
+    DoorBuzzFilter f;
+    uint64_t now = 1'000'000;
+    for (int i = 0; i < 20; i++, now += 10'000) {
+        f.OnInstanceAdded(kBuzz, now);
+        f.OnVoiceStart(0x44444444, now + 8000);       // 8 ms after: not caused by the add
+    }
+    CHECK(!f.OnVoiceStart(0x44444444, now));
+}
+
+TEST(DoorBuzz, ForgetsWhenTheBuzzStops) {
+    DoorBuzzFilter f;
+    uint64_t now = FeedBuzz(f, 1'000'000, 20);
+    CHECK(f.OnVoiceStart(kBuzzSource, now));
+    now += 1'500'000;                                  // 1.5 s with no buzz add: area changed
+    CHECK(!f.OnVoiceStart(kBuzzSource, now));         // the address may now be another sound
 }
