@@ -2,6 +2,7 @@
 
 #include "core/log.h"
 #include "core/pattern.h"
+#include "fixes/logic.h"
 
 #include <windows.h>
 
@@ -17,6 +18,7 @@ const ModuleInfo& Main() {
         auto nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(m.base + dos->e_lfanew);
         m.timeDateStamp = nt->FileHeader.TimeDateStamp;
         m.sizeOfImage = nt->OptionalHeader.SizeOfImage;
+        m.entryRva = nt->OptionalHeader.AddressOfEntryPoint;
         auto section = IMAGE_FIRST_SECTION(nt);
         for (WORD i = 0; i < nt->FileHeader.NumberOfSections; ++i, ++section) {
             if (std::memcmp(section->Name, ".text", 5) == 0) {
@@ -31,8 +33,15 @@ const ModuleInfo& Main() {
 }
 
 bool IsKnownBuild(const ModuleInfo& m) {
-    // Tested build (SHA-256 b06504c2...): see docs/specs.
-    return m.timeDateStamp == 0x511E9327 && m.sizeOfImage == 0x012D4000;
+    // The February 2013 build: as tested (SHA-256 b06504c2...), and as Steam / EA app ship it
+    // (one more section: the store's protection).
+    return m.timeDateStamp == 0x511E9327 &&
+           (m.sizeOfImage == 0x012D4000 || m.sizeOfImage == 0x012D6000);
+}
+
+bool IsStoreWrapped(const ModuleInfo& m) {
+    return logic::StartsOutsideGameCode(m.entryRva, static_cast<uint32_t>(m.textBegin - m.base),
+                                        static_cast<uint32_t>(m.textSize));
 }
 
 std::optional<uintptr_t> Find(std::string_view text) {

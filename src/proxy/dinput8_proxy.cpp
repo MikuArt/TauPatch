@@ -1,4 +1,5 @@
 #include "proxy/dinput8_proxy.h"
+#include "startup.h"
 
 #include "core/input_block.h"
 #include "core/log.h"
@@ -102,6 +103,7 @@ extern "C" {
 HRESULT WINAPI DirectInput8Create(HINSTANCE inst, DWORD version, REFIID riid, LPVOID* out,
                                   IUnknown* outer) {
     using Fn = HRESULT(WINAPI*)(HINSTANCE, DWORD, REFIID, LPVOID*, IUnknown*);
+    tp::EnsureStarted(true);  // no-op once started at the game's code start
     auto fn = Real<Fn>("DirectInput8Create");
     if (!fn) return E_FAIL;
     HRESULT hr = fn(inst, version, riid, out, outer);

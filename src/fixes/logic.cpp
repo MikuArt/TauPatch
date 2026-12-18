@@ -137,4 +137,8 @@ bool DoorBuzzFilter::OnVoiceStart(uint32_t source, uint64_t now) {
     if (!buzzSource_) return caused;  // until the source is learnt, mute what the buzz starts
     return source == buzzSource_;
 }
+
+bool StartsOutsideGameCode(uint32_t entryRva, uint32_t textRva, uint32_t textSize) {
+    return entryRva < textRva || entryRva - textRva >= textSize;
+}
 }

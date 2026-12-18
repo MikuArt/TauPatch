@@ -118,5 +118,9 @@ private:
     uint32_t buzzSource_ = 0;  // 0 = not learnt
 };
 
+// Whether the exe starts outside its game code (.text, given as RVA and size): the Steam / EA app
+// exe starts in the store's protection, which unpacks the game code before running it.
+bool StartsOutsideGameCode(uint32_t entryRva, uint32_t textRva, uint32_t textSize);
+
 bool WatermarkVisible(const Settings& s, uint64_t lastMainMenuTick, uint64_t now);
 }

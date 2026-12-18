@@ -472,3 +472,16 @@ TEST(DoorBuzz, ForgetsWhenTheBuzzStops) {
     now += 61'000'000;                                 // a minute with no buzz add: area changed
     CHECK(!f.OnVoiceStart(kBuzzSource, now));         // the address may now be another sound
 }
+
+// Where the exe starts. The Steam / EA app exe starts in a small section added after the game
+// (the store's protection), which unpacks .text before running the game; the tested exe starts
+// in .text. RVAs from the two files.
+TEST(ExeStart, InTheGameCodeForTheTestedExe) {
+    CHECK(!tp::logic::StartsOutsideGameCode(0x782FF6, 0x1000, 0x91B000));
+}
+
+TEST(ExeStart, OutsideTheGameCodeForTheStoreExe) {
+    CHECK(tp::logic::StartsOutsideGameCode(0x12D4830, 0x1000, 0x91A0B5));
+    CHECK(tp::logic::StartsOutsideGameCode(0x1000, 0x1000, 0));  // no .text found
+    CHECK(tp::logic::StartsOutsideGameCode(0x91C000, 0x1000, 0x91B000));  // just past the end
+}

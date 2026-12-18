@@ -195,3 +195,19 @@ re-checked on the tested build:
   forgot it after 1 s, so the buzz came back for a moment after every pause.
   Until the source is learnt, the first voice after each buzz add is muted too, so the buzz is
   silent from its first voice after loading a save (other voices are rare: about 4 a second).
+
+## Steam / EA app exe (store exe)
+
+- Read from a Steam copy's deadspace3.exe (EAStore.ini: StoreName=Steam), not run. Same build as
+  the tested exe (timeDateStamp 0x511E9327, same section layout) with one unnamed section added
+  at RVA 0x12D4000 (SizeOfImage 0x12D6000). .text is encrypted on disk (entropy 8.0); the import
+  table on file lists only SHLWAPI, KERNEL32 and USER32.
+- Its entry point (RVA 0x12D4830) is in the added section: it loads Core\Activation.dll, calls its
+  export ordinal 100, and that unpacks the game, fills in the imports (dinput8.dll gets loaded
+  here) and runs the game's own start (RVA 0x782FF6, as in the tested exe).
+- So TauPatch is loaded after the exe's entry point has run: hooking it, as 0.1.0 did, starts
+  nothing. Since 0.1.1 TauPatch hooks the game's C runtime start (signature, 0xB82E89 in the
+  tested exe) on a store exe, and Direct3DCreate9 / SetCursorPos / ClipCursor / GetAsyncKeyState
+  in their DLLs when the exe's import table does not list them. Fallback: start at the first
+  DirectInput8Create (late: the game creates its D3D device about 4 s before that).
+- Nothing in the protection is changed; its code is never hooked.

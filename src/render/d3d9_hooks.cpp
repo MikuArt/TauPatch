@@ -19,6 +19,7 @@
 #include <safetyhook.hpp>
 
 #include <atomic>
+#include <iterator>
 #include <mutex>
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND, UINT, WPARAM, LPARAM);
@@ -302,18 +303,51 @@ float CurrentFps() { return g_lastFps; }
 int CurrentMonitorHz() { return g_monitorHz; }
 int CurrentScreenHeight() { return g_screenHeight; }
 
+namespace {
+// Hooks the game's calls to dll!function: through the exe's import table when it lists the
+// function, else on the function itself in the DLL. The Steam / EA app exe has its real
+// imports filled in at run time by the store's protection, so its table on file lists only a
+// few functions. Returns the function to call on, or nullptr if neither works.
+safetyhook::InlineHook g_exportHooks[4];
+size_t g_exportHookCount = 0;
+
+void* HookGameCall(const wchar_t* module, const char* dll, const char* function,
+                   void* replacement) {
+    if (void* original = iat::Patch(dll, function, replacement)) return original;
+    // Loaded by name, as the game loads it: from the game folder first (a texture loader's
+    // d3d9.dll), else from Windows. The game keeps it loaded anyway.
+    HMODULE m = LoadLibraryW(module);
+    void* target = m ? reinterpret_cast<void*>(GetProcAddress(m, function)) : nullptr;
+    if (!target || g_exportHookCount == std::size(g_exportHooks)) {
+        log::Error("%s!%s: cannot hook (not in the import table, not found in the DLL)", dll,
+                   function);
+        return nullptr;
+    }
+    auto hook = safetyhook::InlineHook::create(target, replacement);
+    if (!hook) {
+        log::Error("%s!%s: cannot hook in the DLL", dll, function);
+        return nullptr;
+    }
+    auto& slot = g_exportHooks[g_exportHookCount++];
+    slot = std::move(*hook);
+    log::Info("%s!%s: hooked in the DLL (not in the exe's import table)", dll, function);
+    return slot.original<void*>();
+}
+}
+
 void InstallD3D9Hook() {
-    g_origCreate9 = reinterpret_cast<Direct3DCreate9Fn>(
-        iat::Patch("d3d9.dll", "Direct3DCreate9", reinterpret_cast<void*>(&HookDirect3DCreate9)));
-    g_origSetCursorPos = reinterpret_cast<SetCursorPosFn>(
-        iat::Patch("USER32.dll", "SetCursorPos", reinterpret_cast<void*>(&HookSetCursorPos)));
-    g_origClipCursor = reinterpret_cast<ClipCursorFn>(
-        iat::Patch("USER32.dll", "ClipCursor", reinterpret_cast<void*>(&HookClipCursor)));
-    g_origGetAsyncKeyState = reinterpret_cast<GetAsyncKeyStateFn>(iat::Patch(
-        "USER32.dll", "GetAsyncKeyState", reinterpret_cast<void*>(&HookGetAsyncKeyState)));
+    g_origCreate9 = reinterpret_cast<Direct3DCreate9Fn>(HookGameCall(
+        L"d3d9.dll", "d3d9.dll", "Direct3DCreate9", reinterpret_cast<void*>(&HookDirect3DCreate9)));
+    g_origSetCursorPos = reinterpret_cast<SetCursorPosFn>(HookGameCall(
+        L"user32.dll", "USER32.dll", "SetCursorPos", reinterpret_cast<void*>(&HookSetCursorPos)));
+    g_origClipCursor = reinterpret_cast<ClipCursorFn>(HookGameCall(
+        L"user32.dll", "USER32.dll", "ClipCursor", reinterpret_cast<void*>(&HookClipCursor)));
+    g_origGetAsyncKeyState = reinterpret_cast<GetAsyncKeyStateFn>(
+        HookGameCall(L"user32.dll", "USER32.dll", "GetAsyncKeyState",
+                     reinterpret_cast<void*>(&HookGetAsyncKeyState)));
     if (!g_origClipCursor) g_origClipCursor = &ClipCursor;
     if (!g_origSetCursorPos) g_origSetCursorPos = &SetCursorPos;
     if (!g_origGetAsyncKeyState) g_origGetAsyncKeyState = &GetAsyncKeyState;
-    log::Info("menu hooks: %s", g_origCreate9 ? "installed" : "Direct3DCreate9 import NOT FOUND");
+    log::Info("menu hooks: %s", g_origCreate9 ? "installed" : "Direct3DCreate9 NOT HOOKED");
 }
 }
