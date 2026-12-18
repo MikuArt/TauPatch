@@ -28,11 +28,17 @@ which you trigger yourself from the menu and which keeps a backup of the exe.
 - Precise frame time: the game counts frames in whole milliseconds, which makes small stutters
   at high frame rates; TauPatch gives it a precise timer.
 
+**Audio**
+- No more buzz near some doors: the game restarts one sound about 30 times a second there.
+
 **Game**
 - Skip the intro logos.
 - No idle video in the main menu (optional).
 - TauPatch version shown in the main menu corner.
 - 4GB patch button: lets the game use 4 GB of memory (useful with texture mods).
+
+Works with the Steam and EA app versions of the game, whose exe is unpacked by the store's
+protection when the game starts: TauPatch waits for that and never touches the protection.
 
 Every fix checks the game code before it changes anything. If it does not recognise the code
 (another game version, for example), that fix turns itself off and says so in `TauPatch.log`;
@@ -55,6 +61,15 @@ patch, the original exe is kept as `deadspace3.exe.bak`.
 ## Not touched
 
 TauPatch does not touch DRM, activation, the EA account or online play.
+
+## Changes
+
+**0.1.1**
+- New: fix for the buzz some doors make (on by default, in the menu under Game > Audio).
+- Steam and EA app versions: TauPatch now starts on them. In 0.1.0 it stayed inactive there.
+
+**0.1.0**
+- First release.
 
 ## Building
 

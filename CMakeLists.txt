@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(TauPatch VERSION 0.1.0 LANGUAGES CXX RC)
+project(TauPatch VERSION 0.1.1 LANGUAGES CXX RC)
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
     message(FATAL_ERROR "TauPatch must be built for Win32 (x86): cmake -A Win32")
