@@ -166,3 +166,20 @@ TEST(Settings, DoorBuzzFixOnByDefaultAndSaved) {
     CHECK(LoadSettings(path.wstring(), out));
     CHECK(out.fixDoorBuzz == false);
 }
+
+TEST(Settings, MouseSmoothingOffByDefaultClampedAndSaved) {
+    CHECK(Settings{}.mouseSmoothing == 0);
+    auto path = TempFile("smoothing.ini");
+    Settings s;
+    s.mouseSmoothing = 4;
+    CHECK(SaveSettings(path.wstring(), s));
+    Settings loaded;
+    CHECK(LoadSettings(path.wstring(), loaded));
+    CHECK(loaded.mouseSmoothing == 4);
+    WriteFile(path, "[Mouse]\nSmoothing=500\n");
+    CHECK(LoadSettings(path.wstring(), loaded));
+    CHECK(loaded.mouseSmoothing == tp::kMouseSmoothingMax);
+    WriteFile(path, "[Mouse]\nSmoothing=-3\n");
+    CHECK(LoadSettings(path.wstring(), loaded));
+    CHECK(loaded.mouseSmoothing == 0);
+}

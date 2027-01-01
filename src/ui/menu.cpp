@@ -187,6 +187,15 @@ void PageControls(Settings& s) {
     Toggle("Raw mouse input", &s.rawMouse, "The camera follows the mouse 1:1, at any frame rate.",
            "No smoothing, no acceleration, no camera lag. Uses the in-game mouse sensitivity. "
            "A controller is not affected.");
+    ImGui::BeginDisabled(!s.rawMouse);
+    ControlLabel("Smoothing");
+    if (ImGui::SliderInt("##smoothing", &s.mouseSmoothing, 0, kMouseSmoothingMax,
+                         s.mouseSmoothing ? "%d ms" : "Off", ImGuiSliderFlags_AlwaysClamp))
+        MarkChanged();
+    Tip("About 4 ms evens out the small steps when turning at high frame rates. 20 ms and more also "
+        "softens the stop. The camera is late by half this time (2 ms at 4 ms).");
+    Describe("Steadier turns, for a slight delay. Higher also stops more softly.");
+    ImGui::EndDisabled();
     Toggle("Same speed up/down as sideways", &s.mouseEqualAxes,
            "The game turns the camera 3x slower up and down with the mouse.", "A controller is not affected.");
 }

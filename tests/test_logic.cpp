@@ -402,3 +402,102 @@ TEST(MenuKey, CanBeShiftOrCtrlItself) {
     CHECK(tp::logic::IsMenuKeyPress(kShift, kShift, false, true, false));
     CHECK(tp::logic::IsMenuKeyPress(kCtrl, kCtrl, false, false, true));
 }
+
+using tp::logic::MouseSmoother;
+
+// At 280 fps a 1000 Hz mouse gives a frame 3 or 4 reports: an even turn comes in uneven steps.
+TEST(MouseSmoothing, EvensOutTheSteps) {
+    MouseSmoother m;
+    const float in[] = {3, 4, 3, 4, 4, 3, 4, 3, 4, 4, 3, 4};
+    float lowest = 99, highest = 0;
+    for (int i = 0; i < 12; i++) {
+        float x = in[i], y = 0;
+        m.Apply(x, y, 1 / 280.0f, 0.004f);
+        if (i < 3) continue;  // filling up
+        if (x < lowest) lowest = x;
+        if (x > highest) highest = x;
+    }
+    CHECK(highest - lowest < 0.7f);  // 1 without smoothing
+    CHECK(lowest > 3.2f);
+}
+
+TEST(MouseSmoothing, NoMovementLostAndStopsAtOnce) {
+    MouseSmoother m;
+    float sumX = 0, sumY = 0, x = 0, y = 0;
+    for (int i = 0; i < 8; i++) {
+        x = i < 5 ? 7.0f : 0.0f;
+        y = i < 5 ? -2.0f : 0.0f;
+        m.Apply(x, y, 1 / 280.0f, 0.004f);
+        sumX += x;
+        sumY += y;
+    }
+    CHECK(sumX > 34.999f && sumX < 35.001f);
+    CHECK(sumY < -9.999f && sumY > -10.001f);
+    CHECK(x == 0 && y == 0);  // nothing left three frames after the mouse stops
+}
+
+TEST(MouseSmoothing, LongWindowStopsSoftly) {
+    MouseSmoother m;
+    float x = 0, y = 0;
+    for (int i = 0; i < 30; i++) {
+        x = 5, y = 0;
+        m.Apply(x, y, 1 / 280.0f, 0.040f);
+    }
+    CHECK(x > 4.99f && x < 5.01f);  // full speed
+    float last = x;
+    for (int i = 0; i < 11; i++) {  // the mouse stops: slower every frame for 40 ms
+        x = 0, y = 0;
+        m.Apply(x, y, 1 / 280.0f, 0.040f);
+        CHECK(x > 0 && x < last);
+        last = x;
+    }
+    for (int i = 0; i < 2; i++) x = 0, y = 0, m.Apply(x, y, 1 / 280.0f, 0.040f);
+    CHECK(x == 0);
+}
+
+TEST(MouseSmoothing, FixedTimeSoLongFramesBarelyChange) {
+    MouseSmoother m;
+    float x = 60, y = 0;
+    m.Apply(x, y, 1 / 60.0f, 0.004f);  // 2 ms late out of 16.7 ms
+    CHECK(x > 52 && x < 54);
+}
+
+TEST(MouseSmoothing, OffOrNoFrameTimeKeepsTheMovement) {
+    MouseSmoother m;
+    float x = 5, y = -3;
+    m.Apply(x, y, 1 / 280.0f, 0);
+    CHECK(x == 5 && y == -3);
+    m.Apply(x, y, 0, 0.004f);
+    CHECK(x == 5 && y == -3);
+}
+
+TEST(MouseSmoothing, TurningItOffGivesBackWhatWasHeld) {
+    MouseSmoother m;
+    float x = 8, y = 0;
+    m.Apply(x, y, 1 / 280.0f, 0.004f);
+    float held = 8 - x;
+    x = 0;
+    m.Apply(x, y, 1 / 280.0f, 0);
+    CHECK(x > held - 0.001f && x < held + 0.001f);
+}
+
+TEST(MouseSmoothing, ResetForgetsAnOldTurn) {
+    MouseSmoother m;
+    float x = 8, y = 0;
+    m.Apply(x, y, 1 / 280.0f, 0.004f);
+    m.Reset();
+    x = 0;
+    m.Apply(x, y, 1 / 280.0f, 0.004f);
+    CHECK(x == 0);
+}
+
+TEST(MouseSmoothing, VeryHighFrameRatesLoseNothing) {
+    MouseSmoother m;
+    float sum = 0;
+    for (int i = 0; i < 200; i++) {
+        float x = i < 100 ? 1.0f : 0.0f, y = 0;
+        m.Apply(x, y, 1 / 5000.0f, 0.010f);
+        sum += x;
+    }
+    CHECK(sum > 99.9f && sum < 100.1f);
+}
