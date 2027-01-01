@@ -196,6 +196,19 @@ re-checked on the tested build:
   Until the source is learnt, the first voice after each buzz add is muted too, so the buzz is
   silent from its first voice after loading a save (other voices are rare: about 4 a second).
 
+- Correction (2027-01-01), after a 0.1.1 user still heard the buzz:
+  - Voice_Start logs four values only (index, vel, rate, rvb). The "5th argument" above is the
+    caller's saved edi (an object of the playing sound, [player+8]), not a source id.
+  - 240 adds a second leave about 4 ms between adds, so "a voice starts within 4 ms of an add" is
+    true about 96% of the time by chance: it does not show that the buzz sound causes the voice.
+  - New method: refuse the sound itself. 0xB46850 ASoundManager play(sound, ?, desc): [sound] is
+    the name hash; returns a handle, or 0 with no free slot. Its caller 0xB470C0 also returns 0
+    when a sound restarts too soon. Confirmed in game by the user (2027-01-01): no buzz.
+- User report, 0.1.1 on Steam: crash at 0x994303 opening a buzzing kinesis door. 0x9942E0 unlinks
+  an item from a linked list (over 2000 callers, 11 of them in the audio code) and runs off the
+  end when the item is not in it. Cause not established.
+- The EA app overlay opens with Shift+F1; up to 0.1.1 the menu took F1 with any modifier.
+
 ## Steam / EA app exe (store exe)
 
 - Read from a Steam copy's deadspace3.exe (EAStore.ini: StoreName=Steam), not run. Same build as

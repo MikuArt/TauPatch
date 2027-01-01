@@ -91,32 +91,14 @@ int AnisotropyLevel(int setting, int deviceMax);
 // and are kept as they are.
 float SubtitleScale(const Settings& s, float gameScale, int screenHeight);
 
-// Door buzz. Near some doors the game re-creates the sound 0xA22CA953 about 240 times a second;
-// about 30 times a second that starts a short voice, always from the same source, and those
-// voices together are a continuous buzz. The filter learns that source (the first voice to start
-// within 4 ms of a buzz instance being added, from the same source 3 times in a row) and says to
-// mute its voices; a new source learnt the same way replaces it. Until a source is learnt (after
-// loading a save next to a buzzing door), that first voice after each buzz instance is muted. It is kept through pauses and
-// forgotten after a minute with no buzz instance: the source is a memory address, which another
-// sound may use after the area changes. Times are in microseconds.
-class DoorBuzzFilter {
-public:
-    static constexpr uint32_t kSound = 0xA22CA953;
-    void OnInstanceAdded(uint32_t sound, uint64_t now);
-    // true: mute this voice.
-    bool OnVoiceStart(uint32_t source, uint64_t now);
+// Door buzz: near some doors the game starts this sound (hashed name) about 240 times a second.
+constexpr uint32_t kDoorBuzzSound = 0xA22CA953;
+// Whether to refuse to play `sound`, as the game does when it has no free slot.
+bool RefuseSound(const Settings& s, uint32_t sound);
 
-private:
-    static constexpr uint64_t kCauseWindow = 4'000;
-    static constexpr uint64_t kForgetAfter = 60'000'000;
-    static constexpr int kStreakToLearn = 3;
-    void Forget();
-    uint64_t lastAdd_ = 0;
-    bool armed_ = false;
-    uint32_t streakSource_ = 0;
-    int streak_ = 0;
-    uint32_t buzzSource_ = 0;  // 0 = not learnt
-};
+// Whether a key press opens or closes the menu: the menu key on its own. With Shift or Ctrl held
+// it belongs to another program (Shift+F1 opens the EA app's overlay).
+bool IsMenuKeyPress(int key, int menuKey, bool repeat, bool shift, bool ctrl);
 
 // Whether the exe starts outside its game code (.text, given as RVA and size): the Steam / EA app
 // exe starts in the store's protection, which unpacks the game code before running it.

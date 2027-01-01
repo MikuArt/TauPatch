@@ -8,7 +8,6 @@
 using tp::Settings;
 using tp::logic::FovScaleFor;
 using tp::logic::ShouldSkipMovie;
-using tp::logic::DoorBuzzFilter;
 
 TEST(Fov, DisabledKeepsGameValue) {
     Settings s;
@@ -366,113 +365,6 @@ TEST(Subtitles, BadGameValueLeftAlone) {
     CHECK(SubtitleScale(s, 50.0f, 1440) == 50.0f);
 }
 
-// Door buzz: the sound 0xA22CA953 is re-created about 240 times a second and starts a voice
-// about 30 times a second, always from the same source; those voices are the buzz.
-namespace {
-constexpr uint32_t kBuzz = 0xA22CA953;
-constexpr uint32_t kBuzzSource = 0x100E045C;
-
-// Feeds `count` buzz cycles 1 ms apart in time: instance added, then its voice 100 us later.
-uint64_t FeedBuzz(DoorBuzzFilter& f, uint64_t now, int count) {
-    for (int i = 0; i < count; i++, now += 1000) {
-        f.OnInstanceAdded(kBuzz, now);
-        f.OnVoiceStart(kBuzzSource, now + 100);
-    }
-    return now;
-}
-}
-
-TEST(DoorBuzz, LearnsTheBuzzSourceThenMutesIt) {
-    DoorBuzzFilter f;
-    uint64_t now = 1'000'000;
-    f.OnInstanceAdded(kBuzz, now);
-    CHECK(f.OnVoiceStart(kBuzzSource, now + 100));   // not learnt yet, but right after a buzz add
-    CHECK(!f.OnVoiceStart(kBuzzSource, now + 200));  // not learnt, no add just before: kept
-    now = FeedBuzz(f, now + 1000, 2);                 // 3 in a row: learnt
-    CHECK(f.OnVoiceStart(kBuzzSource, now));          // muted even with no add just before
-}
-
-TEST(DoorBuzz, SilentFromTheFirstVoice) {
-    DoorBuzzFilter f;
-    uint64_t now = 1'000'000;
-    for (int i = 0; i < 5; i++, now += 1000) {        // loading a save next to a buzzing door
-        f.OnInstanceAdded(kBuzz, now);
-        CHECK(f.OnVoiceStart(kBuzzSource, now + 100));
-    }
-}
-
-TEST(DoorBuzz, OtherSoundsAreNeverMuted) {
-    DoorBuzzFilter f;
-    uint64_t now = FeedBuzz(f, 1'000'000, 20);
-    CHECK(!f.OnVoiceStart(0x12345678, now));          // another source
-    f.OnInstanceAdded(kBuzz, now);
-    CHECK(!f.OnVoiceStart(0x12345678, now + 100));    // once right after a buzz add: not enough
-    for (int i = 0; i < 20; i++) {                    // a sound that is not the buzz
-        f.OnInstanceAdded(0x11111111, now + i * 1000);
-        CHECK(!f.OnVoiceStart(0x22222222, now + i * 1000 + 100));
-    }
-}
-
-TEST(DoorBuzz, OnlyTheFirstVoiceAfterAnAddCounts) {
-    DoorBuzzFilter f;
-    uint64_t now = 1'000'000;
-    for (int i = 0; i < 20; i++, now += 1000) {
-        f.OnInstanceAdded(kBuzz, now);
-        f.OnVoiceStart(kBuzzSource, now + 100);
-        f.OnVoiceStart(0x33333333, now + 200);        // second voice after the same add
-    }
-    CHECK(f.OnVoiceStart(kBuzzSource, now));
-    CHECK(!f.OnVoiceStart(0x33333333, now));
-}
-
-TEST(DoorBuzz, LateVoicesDoNotCount) {
-    DoorBuzzFilter f;
-    uint64_t now = 1'000'000;
-    for (int i = 0; i < 20; i++, now += 10'000) {
-        f.OnInstanceAdded(kBuzz, now);
-        f.OnVoiceStart(0x44444444, now + 8000);       // 8 ms after: not caused by the add
-    }
-    CHECK(!f.OnVoiceStart(0x44444444, now));
-}
-
-TEST(DoorBuzz, KeepsTheSourceThroughAPause) {
-    DoorBuzzFilter f;
-    uint64_t now = FeedBuzz(f, 1'000'000, 20);
-    now += 20'000'000;                                 // 20 s in the pause menu: no buzz add
-    f.OnInstanceAdded(kBuzz, now);
-    CHECK(f.OnVoiceStart(kBuzzSource, now + 100));    // muted from the first voice after it
-}
-
-TEST(DoorBuzz, FollowsANewSource) {
-    DoorBuzzFilter f;
-    uint64_t now = FeedBuzz(f, 1'000'000, 20);
-    for (int i = 0; i < 3; i++, now += 1000) {        // the buzz now comes from elsewhere
-        f.OnInstanceAdded(kBuzz, now);
-        f.OnVoiceStart(0x55555555, now + 100);
-    }
-    CHECK(f.OnVoiceStart(0x55555555, now));
-    CHECK(!f.OnVoiceStart(kBuzzSource, now));
-}
-
-TEST(DoorBuzz, OneOffVoicesBetweenBuzzVoicesAreNotLearnt) {
-    DoorBuzzFilter f;
-    uint64_t now = FeedBuzz(f, 1'000'000, 20);
-    for (int i = 0; i < 30; i++, now += 3000) {       // now and then another voice wins the race
-        f.OnInstanceAdded(kBuzz, now);
-        f.OnVoiceStart(i % 3 == 0 ? 0x66666666 : kBuzzSource, now + 100);
-    }
-    CHECK(f.OnVoiceStart(kBuzzSource, now));
-    CHECK(!f.OnVoiceStart(0x66666666, now));
-}
-
-TEST(DoorBuzz, ForgetsWhenTheBuzzStops) {
-    DoorBuzzFilter f;
-    uint64_t now = FeedBuzz(f, 1'000'000, 20);
-    CHECK(f.OnVoiceStart(kBuzzSource, now));
-    now += 61'000'000;                                 // a minute with no buzz add: area changed
-    CHECK(!f.OnVoiceStart(kBuzzSource, now));         // the address may now be another sound
-}
-
 // Where the exe starts. The Steam / EA app exe starts in a small section added after the game
 // (the store's protection), which unpacks .text before running the game; the tested exe starts
 // in .text. RVAs from the two files.
@@ -484,4 +376,29 @@ TEST(ExeStart, OutsideTheGameCodeForTheStoreExe) {
     CHECK(tp::logic::StartsOutsideGameCode(0x12D4830, 0x1000, 0x91A0B5));
     CHECK(tp::logic::StartsOutsideGameCode(0x1000, 0x1000, 0));  // no .text found
     CHECK(tp::logic::StartsOutsideGameCode(0x91C000, 0x1000, 0x91B000));  // just past the end
+}
+
+TEST(DoorBuzz, OnlyTheBuzzIsRefusedAndOnlyWithTheOptionOn) {
+    Settings s;
+    CHECK(tp::logic::RefuseSound(s, 0xA22CA953));
+    CHECK(!tp::logic::RefuseSound(s, 0xA22CA954));
+    CHECK(!tp::logic::RefuseSound(s, 0));
+    s.fixDoorBuzz = false;
+    CHECK(!tp::logic::RefuseSound(s, 0xA22CA953));
+}
+
+// Shift+F1 opens the EA app's overlay, F1 alone opens the TauPatch menu.
+TEST(MenuKey, AloneOnly) {
+    constexpr int kF1 = 0x70, kF2 = 0x71;
+    CHECK(tp::logic::IsMenuKeyPress(kF1, kF1, false, false, false));
+    CHECK(!tp::logic::IsMenuKeyPress(kF2, kF1, false, false, false));
+    CHECK(!tp::logic::IsMenuKeyPress(kF1, kF1, true, false, false));  // held down
+    CHECK(!tp::logic::IsMenuKeyPress(kF1, kF1, false, true, false));  // Shift+F1
+    CHECK(!tp::logic::IsMenuKeyPress(kF1, kF1, false, false, true));  // Ctrl+F1
+}
+
+TEST(MenuKey, CanBeShiftOrCtrlItself) {
+    constexpr int kShift = 0x10, kCtrl = 0x11;
+    CHECK(tp::logic::IsMenuKeyPress(kShift, kShift, false, true, false));
+    CHECK(tp::logic::IsMenuKeyPress(kCtrl, kCtrl, false, false, true));
 }

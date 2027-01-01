@@ -229,8 +229,8 @@ void PageGame(Settings& s) {
 
     Header("AUDIO");
     Toggle("Fix door buzz", &s.fixDoorBuzz, "Silences the buzz some doors make.",
-           "The game restarts one sound about 30 times a second near those doors. Only that sound "
-           "is silenced.");
+           "The game restarts one sound many times a second near those doors. Only that sound is "
+           "blocked.");
 
     Header("MENU KEY");
     char key[64];

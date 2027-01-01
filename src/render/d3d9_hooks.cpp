@@ -80,8 +80,9 @@ bool IsInputMessage(UINT msg) {
 }
 
 LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
-    if (msg == WM_KEYDOWN && static_cast<int>(wp) == CurrentSettings().menuKey &&
-        !(lp & (1 << 30))) {
+    if (msg == WM_KEYDOWN &&
+        logic::IsMenuKeyPress(static_cast<int>(wp), CurrentSettings().menuKey, lp & (1 << 30),
+                              GetKeyState(VK_SHIFT) < 0, GetKeyState(VK_CONTROL) < 0)) {
         bool open = !ui::IsMenuOpen();
         ui::SetMenuOpen(open);
         if (open) g_origClipCursor(nullptr);

@@ -104,38 +104,14 @@ bool PatchStartupLogos(uintptr_t fldSite) {
     return mem::Write(sendSite, nops, sizeof(nops)) && mem::Write(fldSite, fldz, sizeof(fldz));
 }
 
-void DoorBuzzFilter::Forget() {
-    armed_ = false;
-    streakSource_ = 0;
-    streak_ = 0;
-    buzzSource_ = 0;
+bool RefuseSound(const Settings& s, uint32_t sound) {
+    return s.fixDoorBuzz && sound == kDoorBuzzSound;
 }
 
-void DoorBuzzFilter::OnInstanceAdded(uint32_t sound, uint64_t now) {
-    if (sound != kSound) return;
-    if (lastAdd_ && now - lastAdd_ > kForgetAfter) Forget();
-    lastAdd_ = now;
-    armed_ = true;
-}
-
-bool DoorBuzzFilter::OnVoiceStart(uint32_t source, uint64_t now) {
-    if (!lastAdd_) return false;
-    if (now - lastAdd_ > kForgetAfter) {
-        if (buzzSource_ || streak_) Forget();
-        return false;
-    }
-    bool caused = false;  // the first voice within 4 ms of a buzz instance being added
-    if (armed_) {
-        armed_ = false;
-        if (now - lastAdd_ <= kCauseWindow && source) {
-            caused = true;
-            streak_ = source == streakSource_ ? streak_ + 1 : 1;
-            streakSource_ = source;
-            if (streak_ >= kStreakToLearn) buzzSource_ = source;
-        }
-    }
-    if (!buzzSource_) return caused;  // until the source is learnt, mute what the buzz starts
-    return source == buzzSource_;
+bool IsMenuKeyPress(int key, int menuKey, bool repeat, bool shift, bool ctrl) {
+    constexpr int kShift = 0x10, kCtrl = 0x11;  // VK_SHIFT, VK_CONTROL
+    if (key != menuKey || repeat) return false;
+    return (!shift || menuKey == kShift) && (!ctrl || menuKey == kCtrl);
 }
 
 bool StartsOutsideGameCode(uint32_t entryRva, uint32_t textRva, uint32_t textSize) {
