@@ -75,6 +75,9 @@ re-checked on the tested build:
   game asked for V-Sync, CreateDevice/Reset get `D3DPRESENT_INTERVAL_ONE` (real V-Sync at the
   monitor rate). Located through its caller in `0x5C3BA0`:
   `8B 45 F0 50 E8 ?? ?? ?? ?? 83 C4 10 80 7D F0 00 0F 84 ?? ?? ?? ?? 80 7D EC 00` (unique).
+- Side effect found 2027-01-01: `0x653230` refills the video options object from the live state
+  (`0xB6C280` → getter `0xB74DB0` → `[object+0x12]`), and `0x632B10` saves that as `Window.VSync`. With the
+  flag held at 0 the game saved V-Sync as off. TauPatch now puts the player's choice in `al` at `0x653286`.
 - MarkerPatch's DS2 limiter (`fpsLimiter`) has no direct DS3 counterpart.
 
 ## Mouse (raw input)
@@ -224,3 +227,18 @@ re-checked on the tested build:
   in their DLLs when the exe's import table does not list them. Fallback: start at the first
   DirectInput8Create (late: the game creates its D3D device about 4 s before that).
 - Nothing in the protection is changed; its code is never hooked.
+
+## Camera unevenness when turning (measured 2027-01-01)
+
+- Live, 280 fps fullscreen, V-Sync off, limiter at 280: frames are even (279-280 fps, 3.3-3.9 ms)
+  and the frame time given to the game matches the real one within 0.05 ms (median).
+- The yaw step per camera update (0x73F81B, [ebp-4] - [ebp-12C]) is always a multiple of
+  0.001555 rad (0.089 degrees), one mouse count at the user's sensitivity. In a steady turn a frame
+  gets 2, 3 or 4 counts, so the step changes by about a third from one frame to the next.
+- Second recording, V-Sync on, 15000 updates sorted by turning speed: the step changes by 26-29% from
+  one frame to the next at every speed from 20 to over 480 degrees/s (2 to 30 counts per frame);
+  about 10% averaged over 2 frames, 7-8% over 3. Late frames: under 0.5%.
+- The same share at 30 counts per frame as at 3 rules out the mouse's resolution (DPI) as the main
+  cause. It fits reports arriving at a fixed rate (simulated: 1000 Hz gives 22-26%, 500 Hz
+  26-34%): at 280 fps a frame holds 3 or 4 reports of a 1000 Hz mouse. Polling rate not checked.
+- The game's own filter hid this at the cost of lag; RawInput removes that filter.
