@@ -64,6 +64,13 @@ TauPatch does not touch DRM, activation, the EA account or online play.
 
 ## Changes
 
+**0.1.2**
+- Fixed: the game now remembers V-Sync. With TauPatch it was saved as off, so it was off again at
+  the next start. If yours is off, turn it on once in the game's options.
+- Fixed: the door buzz could still be heard, on Steam for example. That sound is now blocked before
+  it plays.
+- Fixed: the menu no longer opens with Shift+F1, the EA app overlay shortcut. Only F1 alone opens it.
+
 **0.1.1**
 - New: fix for the buzz some doors make (on by default, in the menu under Game > Audio).
 - Steam and EA app versions: TauPatch now starts on them. In 0.1.0 it stayed inactive there.

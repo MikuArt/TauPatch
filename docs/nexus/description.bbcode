@@ -1,7 +1,7 @@
 [center][size=6][b]TauPatch[/b][/size]
 [size=3][i]High frame rate and high resolution fixes for Dead Space 3, with an in-game menu.[/i][/size]
 
-[size=2]Version 0.1.1  ·  Press [b]F1[/b] in game  ·  Game files left untouched[/size][/center]
+[size=2]Version 0.1.2  ·  Press [b]F1[/b] in game  ·  Game files left untouched[/size][/center]
 
 [line]
 
@@ -46,7 +46,7 @@ TauPatch fixes these and adds a few quality-of-life options. Everything is set f
 
 [size=3][b]Audio[/b][/size]
 [list]
-[*][b]No more door buzz.[/b] Near some doors the game restarts one sound about 30 times a second, which makes a constant, stuttering buzz. TauPatch silences that sound only, from the moment you load your save.
+[*][b]No more door buzz.[/b] Near some doors the game restarts one sound about 30 times a second, which makes a constant, stuttering buzz. TauPatch blocks that sound only, before it plays.
 [/list]
 
 [size=3][b]Game[/b][/size]
@@ -87,12 +87,20 @@ Settings are saved to [b]TauPatch.ini[/b] in the game folder, created on first l
 
 [list]
 [*]The health bar on Isaac's back has a slight wobble while idle. This is in the base game at any frame rate, and TauPatch does not fix it yet.
+[*]One player reported a crash when opening a door with Kinesis in 0.1.1. The cause is not known yet. If it happens to you, please report it with your TauPatch.log.
 [*]Running at very high frame rates may reveal other bugs in the game. Please report them, see below.
 [/list]
 
 [line]
 
 [size=4][b]Changelog[/b][/size]
+
+[b]0.1.2[/b]
+[list]
+[*]Fixed: the game now remembers V-Sync. With TauPatch it was saved as off, so it was off again at the next start. If yours is off, turn it on once in the game's options.
+[*]Fixed: the door buzz could still be heard, on Steam for example. That sound is now blocked before it plays.
+[*]Fixed: the menu no longer opens with Shift+F1, the EA app overlay shortcut. Only F1 alone opens it.
+[/list]
 
 [b]0.1.1[/b]
 [list]
