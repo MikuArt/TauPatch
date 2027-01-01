@@ -104,37 +104,6 @@ bool PatchStartupLogos(uintptr_t fldSite) {
     return mem::Write(sendSite, nops, sizeof(nops)) && mem::Write(fldSite, fldz, sizeof(fldz));
 }
 
-void MouseSmoother::Reset() { *this = MouseSmoother{}; }
-
-void MouseSmoother::Apply(float& x, float& y, float frameTime, float window) {
-    if (!(frameTime > 0)) return;
-    if (!(window > 0)) {
-        x += heldX_;
-        y += heldY_;
-        Reset();
-        return;
-    }
-    frames_[next_] = {x, y, frameTime};
-    next_ = (next_ + 1) % kFrames;
-
-    // What the average position is behind by: each frame's movement, taken as even over the frame,
-    // weighted from 1 now to 0 at the start of the window.
-    float heldX = 0, heldY = 0, end = 0;  // end: age of the frame's end, in seconds
-    for (int i = 1; i <= kFrames && end < window; i++) {
-        const Frame& f = frames_[(next_ - i + kFrames) % kFrames];
-        if (!(f.time > 0)) break;
-        float inside = f.time < window - end ? f.time : window - end;
-        float share = inside / f.time * (1 - (end + inside / 2) / window);
-        heldX += f.x * share;
-        heldY += f.y * share;
-        end += f.time;
-    }
-    x += heldX_ - heldX;
-    y += heldY_ - heldY;
-    heldX_ = heldX;
-    heldY_ = heldY;
-}
-
 bool RefuseSound(const Settings& s, uint32_t sound) {
     return s.fixDoorBuzz && sound == kDoorBuzzSound;
 }

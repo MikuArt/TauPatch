@@ -69,7 +69,6 @@ bool LoadSettings(const std::wstring& path, Settings& out) {
     ReadBool(ini, "Display", "NoCameraShake", out.noCameraShake);
     ReadBool(ini, "Mouse", "RawInput", out.rawMouse);
     ReadBool(ini, "Mouse", "EqualAxes", out.mouseEqualAxes);
-    ReadInt(ini, "Mouse", "Smoothing", out.mouseSmoothing);
     ReadBool(ini, "FrameRate", "FixVSync", out.fixVSync);
     ReadInt(ini, "FrameRate", "FrameLimit", out.frameLimit);
     ReadBool(ini, "FrameRate", "FixPhysics", out.fixPhysics);
@@ -79,7 +78,6 @@ bool LoadSettings(const std::wstring& path, Settings& out) {
     if (out.menuKey < 1 || out.menuKey > 254) out.menuKey = Settings{}.menuKey;
     out.fovScale = std::clamp(out.fovScale, kFovScaleMin, kFovScaleMax);
     out.subtitleScale = std::clamp(out.subtitleScale, kSubtitleScaleMin, kSubtitleScaleMax);
-    out.mouseSmoothing = std::clamp(out.mouseSmoothing, 0, kMouseSmoothingMax);
     {  // round down to a level the API takes
         int level = 0;
         for (int l : {2, 4, 8, 16}) if (out.anisotropy >= l) level = l;
@@ -109,7 +107,6 @@ bool SaveSettings(const std::wstring& path, const Settings& s) {
         ini["Display"]["NoCameraShake"] = s.noCameraShake ? "1" : "0";
         ini["Mouse"]["RawInput"] = s.rawMouse ? "1" : "0";
         ini["Mouse"]["EqualAxes"] = s.mouseEqualAxes ? "1" : "0";
-        ini["Mouse"]["Smoothing"] = std::to_string(s.mouseSmoothing);
         ini["FrameRate"]["FixVSync"] = s.fixVSync ? "1" : "0";
         ini["FrameRate"]["FrameLimit"] = std::to_string(s.frameLimit);
         ini["FrameRate"]["FixPhysics"] = s.fixPhysics ? "1" : "0";

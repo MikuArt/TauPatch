@@ -42,25 +42,6 @@ bool IsMouseDevice(uint8_t deviceType);
 // frame time is not positive.
 bool RawMouseRate(float stickX, float stickY, float frameTime, float& x, float& y);
 
-// Light mouse smoothing over a fixed time. A mouse reports at its own pace, so at 280 fps a frame
-// holds 3 or 4 reports of a 1000 Hz mouse and an even turn comes in uneven steps. Each call takes
-// one frame's movement and gives the movement of the average position over the last `window`
-// seconds: half that time late, with nothing lost or added. Window 0 is off.
-class MouseSmoother {
-public:
-    void Apply(float& x, float& y, float frameTime, float window);
-    void Reset();
-
-private:
-    struct Frame {
-        float x = 0, y = 0, time = 0;
-    };
-    static constexpr int kFrames = 64;
-    Frame frames_[kFrames];  // ring, newest at next_ - 1
-    int next_ = 0;
-    float heldX_ = 0, heldY_ = 0;  // movement received and not given back yet
-};
-
 // Vertical turn speed of the chase camera with the mouse. The game turns 3x slower up and down
 // (pitch 0.0436 x 1) than sideways (yaw 0.0611 x 2.15); with `equal` the pitch uses the yaw
 // speed, yawBase x yawSensitivity x frameFactor. The game's speed is kept when off or when a

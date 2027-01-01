@@ -8,7 +8,6 @@
 //    turns linearly with: value / (frameTime x 30), the factor the camera multiplies it by.
 // 2. The chase camera damps its rendered orientation towards the target one (0073EF10, three
 //    callers: follow, aim direction, aim transition). Factors of 1 remove that lag.
-// Optional smoothing (off by default) then spreads that movement over a few milliseconds.
 // Both act only while the mouse is the active device, so a controller keeps the game's feel.
 //
 // Second fix in this file, "Mouse vertical speed": the chase camera turns 3x slower up and down
@@ -23,7 +22,6 @@
 #include "fixes/logic.h"
 
 #include <safetyhook.hpp>
-#include <windows.h>
 
 #include <cstdio>
 #include <optional>
@@ -59,31 +57,6 @@ uintptr_t* g_manager = nullptr;  // address of the game's input device manager p
 bool g_stickRead = false;  // the filter read the mouse stick this call
 float g_stickX = 0, g_stickY = 0;
 
-// One smoother per filter object: the game has several (camera states), each fed on its own.
-struct Smoothing {
-    void* filter = nullptr;
-    ULONGLONG lastUse = 0;
-    logic::MouseSmoother smoother;
-};
-Smoothing g_smoothing[8];
-constexpr ULONGLONG kStaleMs = 100;  // not used for that long (paused, other camera): start afresh
-
-logic::MouseSmoother& SmootherFor(void* filter) {
-    auto now = GetTickCount64();
-    Smoothing* slot = &g_smoothing[0];
-    for (auto& s : g_smoothing) {
-        if (s.filter == filter) {
-            slot = &s;
-            break;
-        }
-        if (s.lastUse < slot->lastUse) slot = &s;  // else take the one unused the longest
-    }
-    if (slot->filter != filter || now - slot->lastUse > kStaleMs) slot->smoother.Reset();
-    slot->filter = filter;
-    slot->lastUse = now;
-    return slot->smoother;
-}
-
 bool MouseInUse() {
     auto manager = g_manager ? *g_manager : 0;
     return manager && logic::IsMouseDevice(*reinterpret_cast<const uint8_t*>(manager + kManagerDeviceOffset));
@@ -112,11 +85,7 @@ void OnStickRead(safetyhook::Context& ctx) {
 uintptr_t __fastcall OnFilter(void* self, void*, float dt, float* x, float* y) {
     g_stickRead = false;
     auto accepted = g_filterHook.thiscall<uintptr_t>(self, dt, x, y);
-    if (g_stickRead && Active()) {
-        float moveX = g_stickX, moveY = g_stickY;
-        SmootherFor(self).Apply(moveX, moveY, dt, CurrentSettings().mouseSmoothing / 1000.0f);
-        logic::RawMouseRate(moveX, moveY, dt, *x, *y);
-    }
+    if (g_stickRead && Active()) logic::RawMouseRate(g_stickX, g_stickY, dt, *x, *y);
     return accepted;
 }
 

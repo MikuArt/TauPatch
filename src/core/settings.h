@@ -18,7 +18,6 @@ struct Settings {
     // [Mouse]
     bool rawMouse = true;         // no smoothing, acceleration or camera lag with the mouse
     bool mouseEqualAxes = true;   // mouse turns as fast up and down as sideways (game: 3x slower)
-    int mouseSmoothing = 0;       // ms the raw mouse movement is spread over; 0 = off
     // [FrameRate]
     bool fixVSync = true;         // game V-Sync caps at 30 fps: replaced by real V-Sync
     int frameLimit = 0;           // 0 = monitor refresh rate, -1 = none, else fps in range
@@ -32,7 +31,6 @@ inline constexpr float kFovScaleMin = 0.5f;
 inline constexpr float kFovScaleMax = 2.0f;
 inline constexpr float kSubtitleScaleMin = 0.5f;
 inline constexpr float kSubtitleScaleMax = 3.0f;
-inline constexpr int kMouseSmoothingMax = 50;
 inline constexpr int kFrameLimitMin = 30;
 inline constexpr int kFrameLimitMax = 1000;
 
